@@ -49,7 +49,7 @@ end
 -- "##id" endings stay as they are. Results are cached.
 --------------------------------------------------------------------------------
 
-S.version = 'v1.5 beta'
+S.version = 'v1.6 beta'
 S.settingsFile = '/settings/partAttacher/settings.json'
 S.langCodes = {'en', 'lt', 'de', 'es', 'it', 'ru', 'zh', 'ja'}
 S.lang = 'en' -- English by default
@@ -882,11 +882,22 @@ local function buildSwapGearbox(ioCtx, swap, alias)
     -- the donor's body points the tree hangs on, as own (light, non colliding) nodes right after the
     -- move/rotate row so they sit where the donor had them; they get welded to the car's body
     local at = 3
+    -- the donor's body points are its frame: the car has its own, so together they weigh no more
+    -- than a light subframe (120 kg; a pickup's ~75 frame points at 8-15 kg each hung ~1 t on every
+    -- swapped suspension). Each keeps its share of the donor's mass; stabilizeNodes gives a point
+    -- back what its beams need.
+    local donorSum = 0
+    for _, n in ipairs(swap.importNodes) do
+      if type(n) == 'table' and type(n[1]) == 'string' and not n[7] and not n[1]:find('^upvf') then
+        donorSum = donorSum + math.min(25, math.max(2, tonumber(n[5]) or 5))
+      end
+    end
+    local share = math.min(1, 120 / math.max(1, donorSum))
     for _, n in ipairs(swap.importNodes) do
       if type(n) == 'table' and type(n[1]) == 'string' and type(n[2]) == 'number' then
-        -- the donor's own node mass (2..25 kg): the donor's beams on it are made for that mass, and the
-        -- virtual frame beams get scaled to it; 8 kg minimum hung hundreds of kg on a small car
-        local weight = n[7] and 2 or math.min(25, math.max(2, tonumber(n[5]) or 5)) -- mesh-only points are light
+        -- the virtual frame's corners (upvf) keep their mass; mesh-only points are light
+        local w = math.min(25, math.max(2, tonumber(n[5]) or 5))
+        local weight = n[7] and 1 or (n[1]:find('^upvf') and w or math.max(1.5, w * share))
         -- keep the donor's groups: shock / spring / subframe meshes bind to them (shock tops etc.)
         local group = (type(n[6]) == 'string' or type(n[6]) == 'table') and n[6] or ''
         table.insert(donor.nodes, at, {n[1], n[2], n[3], n[4], {nodeWeight = weight, collision = false, selfCollision = false, group = group}})
@@ -1420,7 +1431,62 @@ S.meshNodesFor = function(model, partName)
       for _, g in ipairs(row[2]) do if type(g) == 'string' then groups[g] = true end end
     end
   end
-  if next(groups) == nil then return {} end
+  if next(groups) == nil then
+    -- only props (a hydraulic handbrake): the donor car's nodes they hang on (idRef, idX, idY)
+    local pr, want, pts = part.props, {}, {}
+    if type(pr) ~= 'table' then return pts end
+    for _, c in ipairs(S.propNodeColumns(pr)) do
+      for r = 2, #pr do
+        local row = pr[r]
+        if type(row) == 'table' and row[1] ~= nil and type(row[c]) == 'string' and row[c] ~= '' then want[row[c]] = true end
+      end
+    end
+    local pos, missing = S.donorNodePositions(model, want), {}
+    for name in pairs(want) do if not pos[name] then missing[name] = true end end
+    if next(missing) and type(part.slotType) == 'string' then
+      -- not on the donor's default parts (the Vivace's lever sits on its race interior's shifter):
+      -- the nodes of the parts that offer its slot
+      local st = part.slotType
+      local okA, avail = pcall(jbeamIO.getAvailableParts, ioCtx)
+      for pname, info in pairs(okA and type(avail) == 'table' and avail or {}) do
+        local holds = false
+        for slotName, s in pairs(type(info) == 'table' and type(info.slotInfoUi) == 'table' and info.slotInfoUi or {}) do
+          if type(s) == 'table' then
+            for _, t in ipairs(type(s.allowTypes) == 'table' and s.allowTypes or {s.type or slotName}) do
+              if t == st then holds = true end
+            end
+          end
+        end
+        if holds and next(missing) then
+          local okP, p = pcall(origGetPart or jbeamIO.getPart, ioCtx, pname)
+          for _, row in ipairs(okP and type(p) == 'table' and type(p.nodes) == 'table' and p.nodes or {}) do
+            if type(row) == 'table' and type(row[1]) == 'string' and missing[row[1]]
+              and type(row[2]) == 'number' and type(row[3]) == 'number' and type(row[4]) == 'number' then
+              pos[row[1]] = vec3(row[2], row[3], row[4])
+              missing[row[1]] = nil
+            end
+          end
+        end
+      end
+    end
+    -- one place only: the nodes of the first prop whose three nodes are all there (a handbrake lists
+    -- its manual, LHD and sequential shifter places; on a car just one of them exists)
+    local cols = S.propNodeColumns(pr)
+    for r = 2, #pr do
+      local row, all = pr[r], #cols > 0
+      if type(row) == 'table' and row[1] ~= nil then
+        for _, c in ipairs(cols) do if not (type(row[c]) == 'string' and pos[row[c]]) then all = false end end
+        if all then
+          for _, c in ipairs(cols) do
+            local p = pos[row[c]]
+            if p then pts[#pts + 1] = {row[c], p.x, p.y, p.z, ''}; pos[row[c]] = nil end
+          end
+          return pts
+        end
+      end
+    end
+    return pts
+  end
   local out, seen, ownCount = {}, {}, 0
   local function take(p, all)
     local group, engineGroup
@@ -2342,6 +2408,16 @@ local function wrappedGetPart(ioCtx, partName)
         part, filename = S.buildMeshOnlyPart(ioCtx, ex.part, ex.meshNodes, ex.model)
       else
         part, filename = origGetPart(ioCtx, ex.part)
+        if type(part) == 'table' then
+          -- its hidden downforce triangles on its car's body (a wing's, a lip's): their nodes come along
+          ctx.aeroBrought = ctx.aeroBrought or {}
+          ctx.aeroBrought[idx] = ctx.aeroBrought[idx] or {}
+          local okAe, errAe = pcall(S.addAeroAnchors, part, ex.model, string.format('extra part %d (%s)', idx, tostring(ex.part)), nil, ctx.aeroBrought[idx])
+          if not okAe then log('E', logTag, string.format('extra part %d: keeping its downforce triangles failed: %s', idx, tostring(errAe))) end
+          -- a model on fewer than 3 points of its own (a gooseneck hitch): some of its car's nodes come along
+          local okA, errA = pcall(S.addMeshAnchors, part, ex.model, string.format('extra part %d (%s)', idx, tostring(ex.part)), nil)
+          if not okA then log('E', logTag, string.format('extra part %d: bringing its model\'s points failed: %s', idx, tostring(errA))) end
+        end
       end
       ctx.current = idx
       ctx.names[idx] = ctx.names[idx] or {}
@@ -2375,6 +2451,13 @@ local function wrappedGetPart(ioCtx, partName)
   end
 
   local part, filename = origGetPart(ioCtx, partName)
+  -- a preview whose model hangs on fewer than 3 points of its own (a gooseneck hitch) - S.addMeshAnchors
+  local anchorMain = S.meshAnchorMain
+  if anchorMain and partName == anchorMain.name and type(part) == 'table' then
+    S.meshAnchorMain = nil
+    local okA, errA = pcall(S.addMeshAnchors, part, anchorMain.model, 'preview of ' .. tostring(partName), nil)
+    if not okA then log('E', logTag, 'preview of ' .. tostring(partName) .. ': bringing its model\'s points failed: ' .. tostring(errA)) end
+  end
   -- a sub part ticked off in the "comes with" list (a frame alone, without its body...) comes empty
   if type(part) == 'table' and S.skipSubPart(ctx, partName) then
     part = {partName = partName, slotType = part.slotType, information = part.information}
@@ -2400,6 +2483,14 @@ local function wrappedGetPart(ioCtx, partName)
     elseif ctx.current then
       -- extra slots come last on the main part, so every part loaded from here on is a sub part of one
       local pex = ctx.extras[ctx.current]
+      -- a sub part's hidden downforce triangles on the donor's body (a bumper's lip) - S.addAeroAnchors
+      if type(pex) == 'table' and not pex.meshOnly and type(pex.frontEnd) ~= 'table' then
+        ctx.aeroBrought = ctx.aeroBrought or {}
+        ctx.aeroBrought[ctx.current] = ctx.aeroBrought[ctx.current] or {}
+        local okAe, errAe = pcall(S.addAeroAnchors, part, pex.model, string.format('extra part %d, %s', ctx.current, tostring(partName)),
+          ctx.names[ctx.current], ctx.aeroBrought[ctx.current])
+        if not okAe then log('E', logTag, string.format('extra part %d, %s: keeping its downforce triangles failed: %s', ctx.current, tostring(partName), tostring(errAe))) end
+      end
       if type(pex) == 'table' and not pex.meshOnly and type(pex.frontEnd) ~= 'table' then pcall(S.addPropAnchors, part, pex.model, ctx.current, ctx.names[ctx.current]) end
       S.scalePart(part, S.extraScale(ctx.extras[ctx.current]))
       S.tagExtraProps(part, S.extraScale(ctx.extras[ctx.current]))
@@ -2453,6 +2544,9 @@ local function wrappedFindParts(ioCtx, vehicleConfig)
   S.extraMounts = {} -- per added part: its node names that held on to the donor (S.isolateExtras)
   S.bodyMounts = {} -- per added body: the body nodes its left out running gear hung on (S.isBodyStub)
   local pa = type(vehicleConfig) == 'table' and type(vehicleConfig.partAttacher) == 'table' and vehicleConfig.partAttacher
+  -- a part's preview with physics: its model may need some of its car's nodes (S.addMeshAnchors)
+  S.meshAnchorMain = (pa and pa.ghost and type(pa.frontEnd) ~= 'table' and type(pa.meshOnly) ~= 'table'
+    and type(vehicleConfig.mainPartName) == 'string' and type(pa.model) == 'string') and {name = vehicleConfig.mainPartName, model = pa.model} or nil
   -- a scaled suspension preview: its tree grows / shrinks in the unify step, its wheels keep their size
   S.ghostSwapScale = (pa and pa.ghost and type(pa.swapScale) == 'table') and pa.swapScale or nil
   -- a different wheel on every corner: twin rim slots while the parts are found (S.addCornerSlots)
@@ -3854,6 +3948,459 @@ S.addPropAnchors = function(part, model, idx, known)
   return #added
 end
 
+-- a part whose model hangs on fewer than 3 of its own points (a gooseneck hitch: the 2 points of its
+-- ball, the rest of its model on its car's frame / flatbed) had no model at all, as a preview and
+-- installed: the game needs 3 points not on one line to hold a mesh ("FLEXBODY ERROR ... VY node
+-- not found"). Some of those car nodes come along as light, non colliding points of the part, in its
+-- mesh groups: first those its click trigger and rails use, then those its beams go to, then the
+-- nearest of its mesh groups - braced to its own points and to each other (one stiff piece). Its own
+-- stiff beams to them stay out (made for heavy frame nodes). Before the part is sized and renamed;
+-- known: names the added part already has. Returns how many came.
+S.addMeshAnchors = function(part, model, label, known)
+  if type(part) ~= 'table' or type(part.nodes) ~= 'table' or type(part.flexbodies) ~= 'table' then return 0 end
+  local groups, groupList = {}, {}
+  for _, row in ipairs(part.flexbodies) do
+    if type(row) == 'table' and type(row[1]) == 'string' and row[1] ~= 'mesh' and type(row[2]) == 'table' then
+      for _, g in ipairs(row[2]) do
+        if type(g) == 'string' and g ~= '' and not groups[g] then
+          groups[g] = true
+          groupList[#groupList + 1] = g
+        end
+      end
+    end
+  end
+  if #groupList == 0 then return 0 end
+  -- the nodes of a part: name, place, in one of the mesh groups
+  local function eachNode(p, fn)
+    local group
+    for _, row in ipairs(type(p) == 'table' and type(p.nodes) == 'table' and p.nodes or {}) do
+      if type(row) == 'table' then
+        if row[1] == nil and row.group ~= nil then group = row.group end
+        if type(row[1]) == 'string' and type(row[2]) == 'number' and type(row[3]) == 'number' and type(row[4]) == 'number' then
+          local g = (type(row[5]) == 'table' and row[5].group ~= nil) and row[5].group or group
+          local inMesh = false
+          for _, s in ipairs(type(g) == 'table' and g or {g}) do if groups[s] then inMesh = true end end
+          fn(row[1], vec3(row[2], row[3], row[4]), inMesh)
+        end
+      end
+    end
+  end
+  local isKnown = function(n) return type(known) == 'table' and known[n] ~= nil end
+  local own, ownList, meshPts = {}, {}, {}
+  eachNode(part, function(n, p, inMesh)
+    own[n] = true
+    ownList[#ownList + 1] = {n = n, p = p}
+    if inMesh then meshPts[#meshPts + 1] = p end
+  end)
+  -- (no points of its own: it comes as its model only - S.partReason)
+  if #ownList == 0 then return 0 end
+  -- 3 points not on one line (1 cm off it at least): a mesh can hang on them
+  local function spread(pts)
+    if #pts < 3 then return false end
+    local a, b, far = pts[1], nil, 0
+    for _, p in ipairs(pts) do
+      local d = p:squaredDistance(a)
+      if d > far then b, far = p, d end
+    end
+    if not b or far < 0.0001 then return false end
+    local ab = b - a
+    local len = ab:length()
+    for _, p in ipairs(pts) do
+      if (p - a):cross(ab):length() / len > 0.01 then return true end
+    end
+    return false
+  end
+  if spread(meshPts) then return 0 end
+  local okCtx, ioCtx = pcall(jbeamIO.startLoading, {'/vehicles/' .. tostring(model) .. '/', '/vehicles/common/'})
+  if not okCtx or not ioCtx then return 0 end
+  -- the points of its default sub parts come with it: they count too
+  local visited = {}
+  local function sub(p, depth)
+    for _, s in ipairs(type(p) == 'table' and (p.slots2 or p.slots) or {}) do
+      local d = type(s) == 'table' and s.default
+      if type(d) == 'string' and d ~= '' and not visited[d] and depth < 8 then
+        visited[d] = true
+        local okP, sp = pcall(origGetPart, ioCtx, d)
+        if okP and type(sp) == 'table' then
+          eachNode(sp, function(n, p2, inMesh)
+            own[n] = true
+            if inMesh then meshPts[#meshPts + 1] = p2 end
+          end)
+          sub(sp, depth + 1)
+        end
+      end
+    end
+  end
+  sub(part, 0)
+  if spread(meshPts) then return 0 end
+  -- the car nodes it uses, by how much they matter: 1 its click triggers and rails, 2 its beams
+  local level = {}
+  local function want(n, lv)
+    if type(n) == 'string' and n ~= '' and not own[n] and not isKnown(n) and (level[n] == nil or level[n] > lv) then level[n] = lv end
+  end
+  for _, key in ipairs({'triggers', 'triggers2'}) do
+    local sec = part[key]
+    if type(sec) == 'table' and type(sec[1]) == 'table' then
+      local cols = {}
+      for i, h in ipairs(sec[1]) do
+        if h == 'idRef:' or h == 'idX:' or h == 'idY:' then cols[#cols + 1] = i end
+      end
+      for r = 2, #sec do
+        local row = sec[r]
+        if type(row) == 'table' and row[1] ~= nil then
+          for _, c in ipairs(cols) do want(row[c], 1) end
+        end
+      end
+    end
+  end
+  for _, rail in pairs(type(part.rails) == 'table' and part.rails or {}) do
+    for _, n in ipairs(type(rail) == 'table' and type(rail['links:']) == 'table' and rail['links:'] or {}) do want(n, 1) end
+  end
+  for _, key in ipairs({'beams', 'triangles', 'quads'}) do
+    local sec = part[key]
+    for r = 2, type(sec) == 'table' and #sec or 0 do
+      local row = sec[r]
+      if type(row) == 'table' and row[1] ~= nil then
+        for c = 1, 4 do want(row[c], 2) end
+      end
+    end
+  end
+  -- where they are on the donor car (3: the other nodes of its mesh groups): first the parts that
+  -- hold its slot (a flatbed for its gooseneck), then its default parts from its main part down
+  local pos, cands, seen = {}, {}, {}
+  local function scan(p)
+    eachNode(p, function(n, v, inMesh)
+      if own[n] or isKnown(n) then return end
+      if level[n] then
+        if not pos[n] then pos[n] = v end
+      elseif inMesh and not seen[n] then
+        seen[n] = true
+        cands[#cands + 1] = {n = n, p = v, level = 3}
+      end
+    end)
+  end
+  local types = {}
+  for _, t in ipairs(type(part.slotType) == 'table' and part.slotType or {part.slotType}) do
+    if type(t) == 'string' then types[t] = true end
+  end
+  local okA, avail = pcall(jbeamIO.getAvailableParts, ioCtx)
+  for pname, info in pairs(okA and type(avail) == 'table' and avail or {}) do
+    local holds = false
+    for slotName, s in pairs(type(info) == 'table' and type(info.slotInfoUi) == 'table' and info.slotInfoUi or {}) do
+      if type(s) == 'table' then
+        for _, t in ipairs(type(s.allowTypes) == 'table' and s.allowTypes or {s.type or slotName}) do
+          if types[t] then holds = true end
+        end
+      end
+    end
+    if holds then
+      local okP, p = pcall(origGetPart, ioCtx, pname)
+      if okP and type(p) == 'table' then scan(p) end
+    end
+  end
+  local walked = {}
+  local function tree(name, depth)
+    if depth > 30 or type(name) ~= 'string' or name == '' or walked[name] then return end
+    walked[name] = true
+    local okP, p = pcall(origGetPart, ioCtx, name)
+    if not okP or type(p) ~= 'table' then return end
+    scan(p)
+    for _, s in ipairs(p.slots2 or p.slots or {}) do
+      if type(s) == 'table' then tree(s.default, depth + 1) end
+    end
+  end
+  local okM, main = pcall(jbeamIO.getMainPartName, ioCtx)
+  if okM and main then tree(main, 0) end
+  for n, v in pairs(pos) do cands[#cands + 1] = {n = n, p = v, level = level[n]} end
+  -- the nearest to the part first (within 2 m), none sitting on another point; 4 to 8 of them
+  local centre = vec3()
+  for _, o in ipairs(ownList) do centre = centre + o.p end
+  centre = centre / #ownList
+  for _, c in ipairs(cands) do c.d = c.p:squaredDistance(centre) end
+  table.sort(cands, function(a, b)
+    if a.level ~= b.level then return a.level < b.level end
+    if a.d ~= b.d then return a.d < b.d end
+    return a.n < b.n
+  end)
+  local chosen, pts = {}, {}
+  for _, p in ipairs(meshPts) do pts[#pts + 1] = p end
+  for _, c in ipairs(cands) do
+    if #chosen >= 8 or (#chosen >= 4 and spread(pts)) then break end
+    local clear = c.d < 4
+    for _, o in ipairs(ownList) do
+      if clear and o.p:squaredDistance(c.p) < 0.0004 then clear = false end
+    end
+    for _, o in ipairs(chosen) do
+      if clear and o.p:squaredDistance(c.p) < 0.0004 then clear = false end
+    end
+    if clear then
+      chosen[#chosen + 1] = c
+      pts[#pts + 1] = c.p
+    end
+  end
+  if #chosen == 0 or not spread(pts) then
+    log('W', logTag, string.format('%s: its model hangs on %d of its points - too few to show it, and no nodes of its car found to add', tostring(label), #meshPts))
+    return 0
+  end
+  local picked = {}
+  for _, c in ipairs(chosen) do picked[c.n] = true end
+  -- its own beams / triangles to them stay out (stiff beams made for heavy frame nodes)
+  local cut = 0
+  for _, key in ipairs({'beams', 'triangles', 'quads', 'hydros', 'torsionbars'}) do
+    local sec = part[key]
+    if type(sec) == 'table' then
+      local keep = {}
+      for i, row in ipairs(sec) do
+        local uses = false
+        if i > 1 and type(row) == 'table' then
+          for c = 1, 4 do
+            if type(row[c]) == 'string' and picked[row[c]] then uses = true break end
+          end
+        end
+        if uses then cut = cut + 1 else keep[#keep + 1] = row end
+      end
+      part[key] = keep
+    end
+  end
+  if type(part.beams) ~= 'table' or #part.beams == 0 then part.beams = {{'id1:', 'id2:'}} end
+  -- inline options: the modifier rows above them in the lists would apply to them too. 0.5 kg each,
+  -- 100 kN/m braces (w*dt about 0.75 with 11 of them)
+  local beamOpts = {beamType = '|NORMAL', beamSpring = 100000, beamDamp = 10, beamDeform = math.huge, beamStrength = math.huge,
+    beamPrecompression = 1, breakGroup = '', deformGroup = ''}
+  local placed, names = {}, {}
+  for _, c in ipairs(chosen) do
+    part.nodes[#part.nodes + 1] = {c.n, c.p.x, c.p.y, c.p.z, {nodeWeight = 0.5, collision = false, selfCollision = false,
+      staticCollision = false, group = deepcopy(groupList), upaMeshAnchor = true}}
+    -- its 4 nearest own points and every point brought before it
+    table.sort(ownList, function(a, b) return a.p:squaredDistance(c.p) < b.p:squaredDistance(c.p) end)
+    for i, o in ipairs(ownList) do
+      if i > 4 then break end
+      part.beams[#part.beams + 1] = {c.n, o.n, deepcopy(beamOpts)}
+    end
+    for _, o in ipairs(placed) do part.beams[#part.beams + 1] = {c.n, o.n, deepcopy(beamOpts)} end
+    placed[#placed + 1] = c
+    names[#names + 1] = c.n
+  end
+  log('I', logTag, string.format('%s: its model hangs on %d of its points - %d nodes of its car brought along to hold it: %s%s', tostring(label),
+    #meshPts, #names, table.concat(names, ' '), cut > 0 and string.format('; %d of its beams / triangles to them left out', cut) or ''))
+  return #names
+end
+
+-- where named nodes are on a donor car: first the parts that hold the part's slot (a trunk for its
+-- lip spoiler), then the donor's default parts from its main part down. want: {name = true};
+-- returns {name = vec3} for those found
+S.donorNodePlaces = function(ioCtx, part, want)
+  local pos, left = {}, 0
+  for _ in pairs(want) do left = left + 1 end
+  if left == 0 then return pos end
+  local function scan(p)
+    for _, row in ipairs(type(p) == 'table' and type(p.nodes) == 'table' and p.nodes or {}) do
+      if type(row) == 'table' and type(row[1]) == 'string' and want[row[1]] and not pos[row[1]]
+        and type(row[2]) == 'number' and type(row[3]) == 'number' and type(row[4]) == 'number' then
+        pos[row[1]] = vec3(row[2], row[3], row[4])
+        left = left - 1
+      end
+    end
+  end
+  local types = {}
+  for _, t in ipairs(type(part.slotType) == 'table' and part.slotType or {part.slotType}) do
+    if type(t) == 'string' then types[t] = true end
+  end
+  local okA, avail = pcall(jbeamIO.getAvailableParts, ioCtx)
+  for pname, info in pairs(okA and type(avail) == 'table' and avail or {}) do
+    if left == 0 then break end
+    local holds = false
+    for slotName, s in pairs(type(info) == 'table' and type(info.slotInfoUi) == 'table' and info.slotInfoUi or {}) do
+      if type(s) == 'table' then
+        for _, t in ipairs(type(s.allowTypes) == 'table' and s.allowTypes or {s.type or slotName}) do
+          if types[t] then holds = true end
+        end
+      end
+    end
+    if holds then
+      local okP, p = pcall(origGetPart, ioCtx, pname)
+      if okP and type(p) == 'table' then scan(p) end
+    end
+  end
+  local walked = {}
+  local function tree(name, depth)
+    if left == 0 or depth > 30 or type(name) ~= 'string' or name == '' or walked[name] then return end
+    walked[name] = true
+    local okP, p = pcall(origGetPart, ioCtx, name)
+    if not okP or type(p) ~= 'table' then return end
+    scan(p)
+    for _, s in ipairs(p.slots2 or p.slots or {}) do
+      if type(s) == 'table' then tree(s.default, depth + 1) end
+    end
+  end
+  local okM, main = pcall(jbeamIO.getMainPartName, ioCtx)
+  if okM and main then tree(main, 0) end
+  return pos
+end
+
+-- an added part's downforce (wing, spoiler, lip, splitter, diffuser): BeamNG puts much of it on
+-- hidden lift triangles that sit partly or wholly on its car's body nodes (the Scintilla big wing:
+-- its rear chassis and its front bumper for balance; the ETKI small spoiler: all of it on the
+-- trunk). They were left out with the part's other rows to its donor's body, so the part came
+-- without that downforce. Now the nodes of those triangles that it lacks come along as its points,
+-- where they are on the donor (1 kg, no collision); Phase2 welds each to the car's nearest structure
+-- (S.weldAeroAnchors), so the downforce goes into the car where it went on the donor. Its other
+-- rows to them stay out (beams made for heavy body nodes). Before the part is sized and renamed;
+-- known: names the added part already has (its parent parts); brought: the points this added part
+-- brought already (its sub parts' other rows to them stay out too). Returns how many points came.
+S.addAeroAnchors = function(part, model, label, known, brought)
+  if type(part) ~= 'table' or type(part.nodes) ~= 'table' or type(part.triangles) ~= 'table' then return 0 end
+  local own = {}
+  local function ownNodes(p)
+    for _, row in ipairs(type(p) == 'table' and type(p.nodes) == 'table' and p.nodes or {}) do
+      if type(row) == 'table' and type(row[1]) == 'string' and type(row[2]) == 'number' then own[row[1]] = true end
+    end
+  end
+  ownNodes(part)
+  local function have(n) return own[n] or (type(known) == 'table' and known[n] ~= nil) end
+  local function isBrought(n) return type(brought) == 'table' and brought[n] == true end
+  -- its lift triangles: liftCoef from the row or from a modifier row above it, a number or a
+  -- "$=$components..." expression
+  local lift
+  local liftRow, rows, usesBrought = {}, {}, false
+  for i, row in ipairs(part.triangles) do
+    if i > 1 and type(row) == 'table' then
+      if row[1] == nil then
+        if row.liftCoef ~= nil then lift = row.liftCoef end
+      elseif type(row[1]) == 'string' and type(row[2]) == 'string' and type(row[3]) == 'string' then
+        local l = lift
+        if type(row[4]) == 'table' and row[4].liftCoef ~= nil then l = row[4].liftCoef end
+        if (type(l) == 'number' and l ~= 0) or type(l) == 'string' then
+          liftRow[row] = true
+          rows[#rows + 1] = row
+        end
+      end
+    end
+  end
+  -- (any row of it on a point a parent part brought: its sub part's rows to it get sorted below too)
+  if type(brought) == 'table' and next(brought) then
+    for _, key in ipairs({'beams', 'triangles', 'quads', 'hydros', 'torsionbars'}) do
+      for i, row in ipairs(type(part[key]) == 'table' and part[key] or {}) do
+        if i > 1 and type(row) == 'table' then
+          for c = 1, 4 do
+            if isBrought(row[c]) then usesBrought = true end
+          end
+        end
+      end
+    end
+  end
+  local want, pos = {}, {}
+  local lacking = {}
+  for _, row in ipairs(rows) do
+    for c = 1, 3 do
+      if not have(row[c]) then lacking[#lacking + 1] = row break end
+    end
+  end
+  if #lacking > 0 then
+    local okCtx, ioCtx = pcall(jbeamIO.startLoading, {'/vehicles/' .. tostring(model) .. '/', '/vehicles/common/'})
+    if okCtx and ioCtx then
+      -- the points of its default sub parts come with it (a triangle on them is whole already)
+      local visited = {}
+      local function sub(p, depth)
+        for _, s in ipairs(type(p) == 'table' and (p.slots2 or p.slots) or {}) do
+          local d = type(s) == 'table' and s.default
+          if type(d) == 'string' and d ~= '' and not visited[d] and depth < 8 then
+            visited[d] = true
+            local okP, sp = pcall(origGetPart, ioCtx, d)
+            if okP and type(sp) == 'table' then
+              ownNodes(sp)
+              sub(sp, depth + 1)
+            end
+          end
+        end
+      end
+      sub(part, 0)
+      for _, row in ipairs(lacking) do
+        for c = 1, 3 do
+          if not have(row[c]) then want[row[c]] = true end
+        end
+      end
+      if next(want) then pos = S.donorNodePlaces(ioCtx, part, want) end
+    end
+  end
+  -- the nodes to bring: those of the lift triangles that are whole with them
+  local picked, missing = {}, {}
+  for _, row in ipairs(lacking) do
+    local ok = true
+    for c = 1, 3 do
+      if not have(row[c]) and not pos[row[c]] then
+        ok = false
+        missing[row[c]] = true
+      end
+    end
+    if ok then
+      for c = 1, 3 do
+        if not have(row[c]) then picked[row[c]] = true end
+      end
+    end
+  end
+  if next(picked) == nil and not usesBrought then
+    if next(missing) then
+      local miss = {}
+      for n in pairs(missing) do miss[#miss + 1] = n end
+      table.sort(miss)
+      log('W', logTag, string.format('%s: %d downforce triangles on its car\'s body, their nodes not found on the donor (%s)', tostring(label), #lacking, table.concat(miss, ' ')))
+    end
+    return 0
+  end
+  local function anchor(n) return type(n) == 'string' and (picked[n] or isBrought(n)) end
+  local function whole(row)
+    for c = 1, 3 do
+      if not (have(row[c]) or picked[row[c]]) then return false end
+    end
+    return true
+  end
+  -- on those points: its whole lift triangles stay (never colliding: they lie in the car's body),
+  -- every other row of it stays out
+  local cut, kept = 0, 0
+  for _, key in ipairs({'beams', 'triangles', 'quads', 'hydros', 'torsionbars'}) do
+    local sec = part[key]
+    if type(sec) == 'table' then
+      local keep = {}
+      for i, row in ipairs(sec) do
+        local uses = false
+        if i > 1 and type(row) == 'table' and row[1] ~= nil then
+          for c = 1, 4 do
+            if anchor(row[c]) then uses = true break end
+          end
+        end
+        if uses and key == 'triangles' and liftRow[row] and whole(row) then
+          kept = kept + 1
+          if type(row[4]) == 'table' then row[4].triangleType = 'NONCOLLIDABLE'
+          else table.insert(row, 4, {triangleType = 'NONCOLLIDABLE'}) end
+          keep[#keep + 1] = row
+        elseif uses then
+          cut = cut + 1
+        else
+          keep[#keep + 1] = row
+        end
+      end
+      part[key] = keep
+    end
+  end
+  local names = {}
+  for n in pairs(picked) do names[#names + 1] = n end
+  table.sort(names)
+  for _, n in ipairs(names) do
+    local p = pos[n]
+    if type(brought) == 'table' then brought[n] = true end
+    part.nodes[#part.nodes + 1] = {n, p.x, p.y, p.z, {nodeWeight = 1, collision = false, selfCollision = false,
+      staticCollision = false, group = '', upaAeroAnchor = true}}
+  end
+  local lost = 0
+  for _ in pairs(missing) do lost = lost + 1 end
+  log('I', logTag, string.format('%s: %d of its downforce triangles sit on its car\'s body - kept, %d points of its car brought along for them (welded to this car)%s%s%s',
+    tostring(label), kept, #names, #names > 0 and (': ' .. table.concat(names, ' ')) or '',
+    cut > 0 and string.format('; %d of its other rows to them left out', cut) or '',
+    lost > 0 and string.format('; %d nodes not found on the donor (their triangles stay out)', lost) or ''))
+  return #names
+end
+
 -- the powertrain devices an added part (or a sub part of it) brings, by name
 S.noteExtraDevices = function(part, idx)
   if type(S.extraDevices) ~= 'table' or type(part.powertrain) ~= 'table' then return end
@@ -4177,11 +4724,13 @@ local function weldEachToNearest(vehicle, isPart, isBody, spec, k, maxDist, isPr
     end
   end
   local parts, bx, by, bz, bn = {}, {}, {}, {}, {}
+  local partSet = {} -- (cids of the parts: the virtual mount's corners for an added part)
   local perOrigin = {}
   for _, n in pairs(vehicle.nodes) do
     if type(n) == 'table' and type(n.cid) == 'number' and n.pos then
       if isPart(n) then
         parts[#parts + 1] = n
+        partSet[n.cid] = true
       elseif isBody(n) and n.wheelID == nil and not wheelHubs[n.cid] and not isLooseNode(n)
         and (tonumber(n.nodeWeight) or 5) >= 1.0 then -- not on light sheet metal nodes
         local i = #bn + 1
@@ -4217,10 +4766,10 @@ local function weldEachToNearest(vehicle, isPart, isBody, spec, k, maxDist, isPr
   -- beams are collected first: many welds often end on the same few mount nodes, and their summed
   -- stiffness gets scaled down to what the node mass can take at the 2 kHz step
   local pendingBeams = {}
-  local function addBeam(a, b, spring)
+  local function addBeam(a, b, spring, damp)
     -- mesh-only points are light: soft and almost undamped, or the 2 kHz step goes unstable
     -- (beam damping summed over a node, times the step, over its mass must stay well below 1)
-    local damp = 150
+    damp = damp or 150
     if visualSet[a.name] or visualSet[b.name] then spring, damp = 200000, 10 end
     pendingBeams[#pendingBeams + 1] = {a = a, b = b, spring = spring, damp = damp}
   end
@@ -4247,7 +4796,9 @@ local function weldEachToNearest(vehicle, isPart, isBody, spec, k, maxDist, isPr
       -- the node's real mass (a 0.5 kg floor sized the welds of a 0.3 kg point for 0.5 kg: too stiff)
       local mass = math.max(0.05, tonumber(n and n.nodeWeight) or defaultMass)
       local budget = math.max(mass * omega2 - existing[cid], 0.3 * mass * omega2)
-      local dampBudget = 0.3 * mass / 0.0005
+      -- (a virtual mount's corner of an added part, spec.balanceHooks: up to 0.6 - its welds damp
+      -- the whole part against the car)
+      local dampBudget = ((spec.balanceHooks and partSet[cid]) and 0.6 or 0.3) * mass / 0.0005
       factor[cid] = {
         spring = math.max(0.002, math.min(1, budget / sum)), -- no real floor: the budget is the limit
         damp = math.min(1, dampBudget / math.max(1e-9, addedDamp[cid])),
@@ -4320,11 +4871,12 @@ local function weldEachToNearest(vehicle, isPart, isBody, spec, k, maxDist, isPr
     if #best == 0 then best = nearest(px, py, pz, nil) end
     if #best == 0 then loose = loose + 1 end
     for _, b in ipairs(best) do
-      addBeam(p, bn[b.i], weldSpring)
+      addBeam(p, bn[b.i], weldSpring, spec.balanceHooks and 1500 or nil)
       attached[bn[b.i].cid] = true
       count = count + 1
     end
   end
+  local weldCount = count
 
   -- tie the imported points to their 4 nearest neighbours: a virtual subframe keeps the donor
   -- geometry (shock tops, steering box, link mounts) even where the car's body gives a little.
@@ -4356,11 +4908,20 @@ local function weldEachToNearest(vehicle, isPart, isBody, spec, k, maxDist, isPr
   -- frame held, an imported donor body point) is held by all of them, never by the car's body.
   -- spec.visualNodes (mesh-only points) follow the 4 nearest hooks / corners softly.
   if spec.hookNodes then
+    -- spec.balanceHooks (an added part, a front end): the hooks' beams to a corner ask for no more
+    -- than its welds to the car do together. 69 hooks at half a weld each took 85% of a 3 kg corner's
+    -- budget, its welds to the car got the rest: a front end rang on them, almost undamped
+    local hookSpring, hookDamp = weldSpring * 0.5, nil
+    if spec.balanceHooks and #spec.hookNodes > 0 then
+      local perPart = math.max(1, weldCount / math.max(1, #parts))
+      hookSpring = weldSpring * math.min(0.5, perPart / #spec.hookNodes)
+      hookDamp = 150 * math.min(1, perPart / #spec.hookNodes)
+    end
     for _, h in ipairs(spec.hookNodes) do
       h.selfCollision = false
       for _, p in ipairs(parts) do
         if h.pos:distance(p.pos) >= 0.01 then
-          addBeam(h, p, weldSpring * 0.5)
+          addBeam(h, p, hookSpring, hookDamp)
           count = count + 1
         end
       end
@@ -4427,6 +4988,7 @@ local function stabilizeNodes(vehicle, nodeSet, label)
         local newMass = math.min(40, need)
         worst[#worst + 1] = {name = tostring(n.name), m = m, need = need, wdt = math.sqrt((K[cid] or 0) / m) * dt, cdt = (C[cid] or 0) * dt / m}
         n.nodeWeight = newMass
+        n.upaStab = (tonumber(n.upaStab) or 0) + newMass - m -- (the weight section shows it per group)
         added = added + newMass - m
         fixed = fixed + 1
         -- (the weight section shows how much of the car's weight this added)
@@ -4711,13 +5273,16 @@ end
 -- mounted wing, 0.2 kg points, blew the car up at once; a supercharger's 0.3 kg pulley points did
 -- before). Only those the part's own beams tie to a held point: a light part hanging on nothing
 -- else stays held whole. Returns the held points and how many ride. They don't push the car's body
--- (as the held ones don't).
+-- (as the held ones don't). massScale: the part was made that much lighter (S.lightenAdded): the
+-- points are judged by their own weight on the donor - a wing whose 0.5 kg points all went under
+-- 0.35 kg was held whole again, 8 cage beams on every light point, and blew the car up.
 S.cageLightMass = 0.35
-S.cageNodes = function(vehicle, list, defaultMass)
+S.cageNodes = function(vehicle, list, defaultMass, massScale)
   local inPart, heavy = {}, {}
+  local limit = S.cageLightMass * (tonumber(massScale) or 1)
   for _, n in ipairs(list) do
     inPart[n.cid] = true
-    if (tonumber(n.nodeWeight) or defaultMass) >= S.cageLightMass then heavy[n.cid] = true end
+    if (tonumber(n.nodeWeight) or defaultMass) >= limit then heavy[n.cid] = true end
   end
   if next(heavy) == nil then return list, 0 end
   -- the part's own beams between its points: not broken (5) or push-only (7) ones, nor damping-only
@@ -4746,16 +5311,115 @@ S.cageNodes = function(vehicle, list, defaultMass)
       end
     end
   end
-  local hold, riding = {}, 0
+  local hold, ride = {}, {}
   for _, n in ipairs(list) do
     if heavy[n.cid] or not reached[n.cid] then
       hold[#hold + 1] = n
     else
-      n.selfCollision = false
-      riding = riding + 1
+      ride[#ride + 1] = n
     end
   end
-  return hold, riding
+  -- held points on one line hold nothing about that line: the part turned over about it (the
+  -- sunburst2's right hillclimb side skirt: its 0.3 kg points rode on the 4 points of its car
+  -- brought along for its model, all in a row under the sill - the left one, 0.8 kg points, held
+  -- fine). Then its light points are held too (third result; S.mountExtra sizes their masses)
+  if #ride > 0 and S.onOneLine(hold) then
+    for _, n in ipairs(ride) do hold[#hold + 1] = n end
+    return hold, 0, ride
+  end
+  for _, n in ipairs(ride) do n.selfCollision = false end
+  return hold, #ride
+end
+
+-- points (with .pos) on one line: none of them more than 2 cm (or 2% of their span) off the line
+-- through the two farthest apart (found from the first point: far enough for this check)
+S.onOneLine = function(points)
+  if #points < 3 then return true end
+  local function farthest(from)
+    local best, bd = nil, -1
+    for _, n in ipairs(points) do
+      local d = n.pos:distance(from)
+      if d > bd then best, bd = n.pos, d end
+    end
+    return best, bd
+  end
+  local b = farthest(points[1].pos)
+  local a, span = farthest(b)
+  if span < 1e-3 then return true end
+  local dir = (b - a) / span
+  local off = 0
+  for _, n in ipairs(points) do off = math.max(off, (n.pos - a):cross(dir):length()) end
+  return off < math.max(0.02, 0.02 * span)
+end
+
+-- the points an added part's hidden downforce triangles hang on (S.addAeroAnchors): each welded to
+-- its 4 nearest structure nodes of the car (or of another added part) within 1.2 m, not to the part:
+-- the downforce goes into the car where it went on the donor. One out of reach of everything (a
+-- front balance triangle beyond a short car's nose) keeps up softly and gives no downforce.
+S.weldAeroAnchors = function(vehicle, i, ex, isPart, isBody)
+  local set, list = {}, {}
+  for _, n in pairs(vehicle.nodes) do
+    if type(n) == 'table' and type(n.cid) == 'number' and n.upaAeroAnchor and isPart(n) then
+      set[n.cid] = true
+      list[#list + 1] = n
+    end
+  end
+  if #list == 0 then return nil end
+  local function isAnchor(n) return set[n.cid] == true end
+  local count = weldEachToNearest(vehicle, isAnchor, isBody, {strength = ex.strength}, 4, 1.2, nil, nil)
+  -- held: welded to the car, or tied to one that is (weldEachToNearest ties neighbours together)
+  local toCar, links = {}, {}
+  for _, b in pairs(vehicle.beams or {}) do
+    if type(b) == 'table' and (set[b.id1] or set[b.id2]) then
+      if set[b.id1] and set[b.id2] then
+        links[b.id1] = links[b.id1] or {}
+        links[b.id2] = links[b.id2] or {}
+        table.insert(links[b.id1], b.id2)
+        table.insert(links[b.id2], b.id1)
+      else
+        toCar[set[b.id1] and b.id1 or b.id2] = true
+      end
+    end
+  end
+  local held, queue = {}, {}
+  for cid in pairs(toCar) do
+    held[cid] = true
+    queue[#queue + 1] = cid
+  end
+  local q = 1
+  while queue[q] do
+    for _, o in ipairs(links[queue[q]] or {}) do
+      if not held[o] then
+        held[o] = true
+        queue[#queue + 1] = o
+      end
+    end
+    q = q + 1
+  end
+  local looseSet, looseNames, visual = {}, {}, {}
+  for _, n in ipairs(list) do
+    if not held[n.cid] then
+      looseSet[n.cid] = true
+      looseNames[#looseNames + 1] = tostring(n.name)
+      visual[n.name] = true
+    end
+  end
+  local dead = 0
+  if #looseNames > 0 then
+    -- their triangles give nothing (a triangle on a point that hangs on nothing would only flap)
+    for _, t in pairs(vehicle.triangles or {}) do
+      if type(t) == 'table' and (looseSet[t.id1] or looseSet[t.id2] or looseSet[t.id3]) then
+        t.liftCoef, t.dragCoef = 0, 0
+        t.triangleType = 'NONCOLLIDABLE'
+        dead = dead + 1
+      end
+    end
+    pcall(weldEachToNearest, vehicle, function(n) return looseSet[n.cid] == true end, isBody, {strength = -1}, 3, 10.0, nil, visual)
+    table.sort(looseNames)
+  end
+  stabilizeNodes(vehicle, set, 'extra part ' .. i .. ' downforce points')
+  return string.format('extra part %d (%s): %d downforce points welded to the car (%d welds)%s', i, tostring(ex.part), #list - #looseNames, count,
+    #looseNames > 0 and string.format('; %d out of reach of the car (%s) - their %d triangles give no downforce', #looseNames, table.concat(looseNames, ' '), dead) or '')
 end
 
 -- an added part with physics on a virtual mount: 8 light frame points around it hold the nodes of
@@ -4765,12 +5429,20 @@ end
 -- these nodes are held by the cage (a hitch's mount points), the rest moves on the part's own beams.
 S.mountExtra = function(vehicle, i, ex, isPart, isBody, hooks)
   local defaultMass = tonumber(type(vehicle.options) == 'table' and vehicle.options.nodeWeight) or 25
+  -- 40% lighter, its beams as much softer (S.lightenAdded) - before its mount is sized to its mass
+  local partSet = {}
+  for _, n in pairs(vehicle.nodes) do
+    if type(n) == 'table' and type(n.cid) == 'number' and isPart(n) then partSet[n.cid] = true end
+  end
+  local okL, resL = pcall(S.lightenAdded, vehicle, partSet, 'extra part ' .. i)
+  log(okL and 'I' or 'E', logTag, okL and tostring(resL) or ('extra part ' .. i .. ': lightening failed: ' .. tostring(resL)))
   local list, mass = {}, 0
   local lo, hi = vec3(math.huge, math.huge, math.huge), vec3(-math.huge, -math.huge, -math.huge)
   for _, n in pairs(vehicle.nodes) do
     -- not the 0.3 kg points brought along for its props (S.addPropAnchors): the cage's 8 stiff beams
-    -- on each of them blew the car up (a supercharger's pulley points); they follow on their own beams
-    if type(n) == 'table' and n.pos and isPart(n) and not n.upaPropAnchor then
+    -- on each of them blew the car up (a supercharger's pulley points); they follow on their own beams.
+    -- Nor the points of its hidden downforce triangles: welded to the car itself (S.weldAeroAnchors)
+    if type(n) == 'table' and n.pos and isPart(n) and not n.upaPropAnchor and not n.upaAeroAnchor then
       list[#list + 1] = n
       mass = mass + (tonumber(n.nodeWeight) or defaultMass)
       lo:set(math.min(lo.x, n.pos.x), math.min(lo.y, n.pos.y), math.min(lo.z, n.pos.z))
@@ -4815,17 +5487,28 @@ S.mountExtra = function(vehicle, i, ex, isPart, isBody, hooks)
   local perCorner = math.max(2, math.min(8, math.floor((tonumber(ex.welds) or 10) / 3 + 0.5)))
   local reach = math.max(1.0, (tonumber(ex.maxGap) or 0.3) * 3)
   local hold = hooks
+  local lightHeld
   if not hold then
     local riding
-    hold, riding = S.cageNodes(vehicle, list, defaultMass)
+    hold, riding, lightHeld = S.cageNodes(vehicle, list, defaultMass, okL and (S.curAddedFactor or S.addedMassFactor) or 1)
     if riding > 0 then
       log('I', logTag, string.format('extra part %d: %d light points (under %.2f kg) ride on the part\'s own beams, %d held by the mount',
-        i, riding, S.cageLightMass, #hold))
+        i, riding, S.cageLightMass * (okL and (S.curAddedFactor or S.addedMassFactor) or 1), #hold))
+    end
+    if lightHeld then
+      log('I', logTag, string.format('extra part %d: its %d heavier points lie on one line - its %d light points are held by the mount too (it would turn about that line)',
+        i, #hold - #lightHeld, #lightHeld))
     end
   end
   local count, loose = weldEachToNearest(vehicle, isFrame, isBody,
-    {strength = ex.strength, rigidFrame = true, hookNodes = hold, spread = true}, perCorner, reach, nil, nil)
+    {strength = ex.strength, rigidFrame = true, hookNodes = hold, spread = true, balanceHooks = true}, perCorner, reach, nil, nil)
   stabilizeNodes(vehicle, frameSet, 'extra part ' .. i .. ' mount')
+  -- the light points the mount holds: as much mass as their beams need at the 2 kHz step
+  if lightHeld then
+    local set = {}
+    for _, n in ipairs(lightHeld) do set[n.cid] = true end
+    stabilizeNodes(vehicle, set, 'extra part ' .. i .. ' light points')
+  end
   return count, loose or 0, mass
 end
 
@@ -4872,7 +5555,44 @@ S.unblockOverlaps = function(vehicle, isPart)
       end
     end
   end
-  return fixed
+  -- ...and the other way: a point of the part at a collision triangle of the car (a front end's
+  -- panels in the car's inner fenders, radiator support, frame ends) was pushed by it every step
+  -- while its mount pulled it back - the whole front end shook. Such a point stops colliding with
+  -- its own car (ground, walls and other vehicles still hit it). Only the car's triangles in the
+  -- part's box are looked at
+  local partNodes = {}
+  local lo, hi = vec3(math.huge, math.huge, math.huge), vec3(-math.huge, -math.huge, -math.huge)
+  for _, n in pairs(vehicle.nodes) do
+    if type(n) == 'table' and n.pos and isPart(n) and n.selfCollision ~= false then
+      partNodes[#partNodes + 1] = n
+      lo:set(math.min(lo.x, n.pos.x), math.min(lo.y, n.pos.y), math.min(lo.z, n.pos.z))
+      hi:set(math.max(hi.x, n.pos.x), math.max(hi.y, n.pos.y), math.max(hi.z, n.pos.z))
+    end
+  end
+  local gap2, freed = 0.05, 0
+  if #partNodes > 0 then
+    for _, t in pairs(vehicle.triangles or {}) do
+      local na, nb, nc = vehicle.nodes[t.id1], vehicle.nodes[t.id2], vehicle.nodes[t.id3]
+      if type(t) == 'table' and t.triangleType ~= 'NONCOLLIDABLE' and na and nb and nc and na.pos and nb.pos and nc.pos
+        and not isPart(na) and not isPart(nb) and not isPart(nc) then
+        local a, b, c = na.pos, nb.pos, nc.pos
+        local x0, x1 = math.min(a.x, b.x, c.x) - gap2, math.max(a.x, b.x, c.x) + gap2
+        local y0, y1 = math.min(a.y, b.y, c.y) - gap2, math.max(a.y, b.y, c.y) + gap2
+        local z0, z1 = math.min(a.z, b.z, c.z) - gap2, math.max(a.z, b.z, c.z) + gap2
+        if x1 >= lo.x and x0 <= hi.x and y1 >= lo.y and y0 <= hi.y and z1 >= lo.z and z0 <= hi.z then
+          for _, n in ipairs(partNodes) do
+            local p = n.pos
+            if n.selfCollision ~= false and p.x >= x0 and p.x <= x1 and p.y >= y0 and p.y <= y1 and p.z >= z0 and p.z <= z1
+              and closest(p, a, b, c):distance(p) < gap2 then
+              n.selfCollision = false
+              freed = freed + 1
+            end
+          end
+        end
+      end
+    end
+  end
+  return fixed, freed
 end
 
 --------------------------------------------------------------------------------
@@ -5518,6 +6238,197 @@ S.armUndo = function(target, oldConfig)
     rot = fwd:length() > 1e-3 and quatFromDir(fwd:normalized(), vec3(0, 0, 1)) or nil,
     timeLeft = S.undoSeconds,
   }
+  return S.undo[target:getID()]
+end
+
+--------------------------------------------------------------------------------
+-- undo / redo (the buttons at the top of the window): every change the mod makes to a car keeps
+-- the config the car had before it, S.historyMax back per car. Undo puts that config back and keeps
+-- the one the car had for redo; a new change empties redo. What the game's own Parts menu changed
+-- between them is in the config redo brings back.
+--------------------------------------------------------------------------------
+S.historyMax = 30
+S.history = {}
+
+-- the car's lists ({config, what}); a car of another model in its place starts anew
+S.historyFor = function(target)
+  local id = target:getID()
+  local model = target:getJBeamFilename()
+  local h = S.history[id]
+  if not h or h.model ~= model then
+    h = {model = model, undo = {}, redo = {}}
+    S.history[id] = h
+  end
+  return h
+end
+
+-- the same value (tables by what they hold)
+S.sameValue = function(a, b, depth)
+  if a == b then return true end
+  depth = depth or 0
+  if type(a) ~= 'table' or type(b) ~= 'table' or depth > 40 then return false end
+  for k, v in pairs(a) do
+    if not S.sameValue(v, b[k], depth + 1) then return false end
+  end
+  for k in pairs(b) do
+    if a[k] == nil then return false end
+  end
+  return true
+end
+
+S.historyNames = {
+  engineSwap = 'Variklio swap', gearboxSwap = 'Pavaru dezes swap', fiSwap = 'Turbo / kompresorius',
+  radiatorSwap = 'Radiatoriaus swap', partSwaps = 'Detaliu swap', interiorSwaps = 'Salonas',
+  drivetrain = 'Pavaros', suspTune = 'Pakaba', hydraulics = 'Hidraulika',
+  cornerWheels = 'Skirtingi ratai kiekvienam kampui', steerLock = 'Vairo pasukimas (priekiniu ratu kampas)',
+  rws = 'Galiniu ratu vairavimas', jet = 'Reaktyvine masina', exhaustOff = 'Duslintuvai ir vamzdziai',
+  evSwap = 'Elektros variklis', safety = 'Saugos elektronika', cut = 'Masinos pjovimas',
+  targetMass = 'Svoris', ownMassCut = 'Svoris', addedMassCut = 'Svoris',
+}
+
+-- what a change did, as a list of short texts (Lithuanian, translated when shown)
+S.describeChange = function(oldCfg, newCfg)
+  local a = type(oldCfg) == 'table' and type(oldCfg.partAttacher) == 'table' and oldCfg.partAttacher or {}
+  local b = type(newCfg) == 'table' and type(newCfg.partAttacher) == 'table' and newCfg.partAttacher or {}
+  local what, seen = {}, {}
+  local function add(s)
+    if not seen[s] then
+      seen[s] = true
+      what[#what + 1] = s
+    end
+  end
+  -- the added parts, by their key (donor, part, place): one taken from the middle is found too
+  local ea = type(a.extraParts) == 'table' and a.extraParts or {}
+  local eb = type(b.extraParts) == 'table' and b.extraParts or {}
+  local count = {}
+  for _, ex in ipairs(ea) do
+    if type(ex) == 'table' then count[S.extraKey(ex)] = (count[S.extraKey(ex)] or 0) - 1 end
+  end
+  for _, ex in ipairs(eb) do
+    if type(ex) == 'table' then count[S.extraKey(ex)] = (count[S.extraKey(ex)] or 0) + 1 end
+  end
+  local added, removed = {}, {}
+  for _, ex in ipairs(eb) do
+    local k = type(ex) == 'table' and S.extraKey(ex)
+    if k and count[k] > 0 then
+      count[k] = count[k] - 1
+      added[#added + 1] = tostring(ex.part)
+    end
+  end
+  for _, ex in ipairs(ea) do
+    local k = type(ex) == 'table' and S.extraKey(ex)
+    if k and count[k] < 0 then
+      count[k] = count[k] + 1
+      removed[#removed + 1] = tostring(ex.part)
+    end
+  end
+  if #added > 0 and #added == #removed then
+    for _, n in ipairs(added) do add(string.format('Pakeista detale: %s', n)) end
+  else
+    for _, n in ipairs(added) do add(string.format('Prideta detale: %s', n)) end
+    for _, n in ipairs(removed) do add(string.format('Nuimta detale: %s', n)) end
+  end
+  if #added == 0 and #removed == 0 and not S.sameValue(a.extraParts, b.extraParts) then add('Pridetu detaliu nustatymai') end
+  -- the rest of the mod's settings of the car
+  local durable = {}
+  for _, d in ipairs(S.durableKeys or {}) do durable[d.key] = d.label end
+  local keys = {}
+  for k in pairs(a) do keys[k] = true end
+  for k in pairs(b) do keys[k] = true end
+  local sorted = {}
+  for k in pairs(keys) do
+    if k ~= 'extraParts' and type(k) == 'string' then sorted[#sorted + 1] = k end
+  end
+  table.sort(sorted)
+  for _, k in ipairs(sorted) do
+    if not S.sameValue(a[k], b[k]) then add(S.historyNames[k] or durable[k] or 'Kiti modo nustatymai') end
+  end
+  if #what == 0 then
+    add(S.sameValue(type(oldCfg) == 'table' and oldCfg.partsTree, type(newCfg) == 'table' and newCfg.partsTree) and 'Pakeitimas' or 'Masinos detales')
+  end
+  return what
+end
+
+-- a change's texts, translated, on one line (the first three and how many more)
+S.historyText = function(what)
+  local parts = {}
+  for i, s in ipairs(type(what) == 'table' and what or {}) do
+    if i > 3 then
+      parts[#parts] = parts[#parts] .. string.format(' (+%d)', #what - 3)
+      break
+    end
+    parts[#parts + 1] = L(s)
+  end
+  return table.concat(parts, ', ')
+end
+
+-- before a change goes on the car: what it has now goes on its undo list (redo empties)
+S.pushHistory = function(target, oldConfig, newConfig, what)
+  for id in pairs(S.history) do
+    if not getObjectByID(id) then S.history[id] = nil end
+  end
+  local h = S.historyFor(target)
+  local e = {config = deepcopy(oldConfig), what = what or S.describeChange(oldConfig, newConfig)}
+  local oldRedo = h.redo
+  h.undo[#h.undo + 1] = e
+  while #h.undo > S.historyMax do table.remove(h.undo, 1) end
+  h.redo = {}
+  -- the auto undo took the change back (the car went unstable): the lists as they were
+  return function()
+    if h.undo[#h.undo] == e then
+      h.undo[#h.undo] = nil
+      h.redo = oldRedo
+    end
+  end
+end
+
+-- undo (back) or redo: the car respawns in place with that config, the one it has goes on the other
+-- list. Unstable right after: the auto undo puts the car back and the lists too.
+S.historyStep = function(target, back)
+  local h = S.historyFor(target)
+  local from, to = back and h.undo or h.redo, back and h.redo or h.undo
+  local e = from[#from]
+  if not e then return false end
+  local d = core_vehicle_manager.getVehicleData(target:getID())
+  if not (d and d.config) then msg('Nerasti masinos duomenys.') return false end
+  from[#from] = nil
+  local cur = {config = deepcopy(d.config), what = e.what}
+  to[#to + 1] = cur
+  while #to > S.historyMax do table.remove(to, 1) end
+  S.armUndo(target, d.config).revert = function()
+    if to[#to] == cur then to[#to] = nil end
+    from[#from + 1] = e
+  end
+  target:respawn(serialize(e.config))
+  msg(string.format(back and 'Atsaukta: %s' or 'Grazinta: %s', S.historyText(e.what)), 5)
+  return true
+end
+
+-- the buttons under the header: the mod's last changes to the car the player is in
+S.drawHistoryBar = function(player)
+  local h = player and S.history[player:getID()]
+  if h and h.model ~= player:getJBeamFilename() then h = nil end
+  local nUndo, nRedo = h and #h.undo or 0, h and #h.redo or 0
+  local function button(label, on, tip)
+    if not on then im.PushStyleVar1(im.StyleVar_Alpha, 0.4) end
+    local pressed = im.Button(label)
+    if not on then im.PopStyleVar(1) end
+    if im.IsItemHovered() then ui_imgui.SetTooltip(S.esc(tip)) end
+    return pressed and on
+  end
+  local undoTip = nUndo > 0 and string.format(L('Atsaukti: %s'), S.historyText(h.undo[nUndo].what)) .. '\n' .. string.format(L('Dar galima atsaukti: %d'), nUndo)
+    or L('Nera ka atsaukti: modas sios masinos dar nekeite.')
+  local redoTip = nRedo > 0 and string.format(L('Grazinti: %s'), S.historyText(h.redo[nRedo].what)) .. '\n' .. string.format(L('Dar galima grazinti: %d'), nRedo)
+    or L('Nera ka grazinti.')
+  if button(string.format('< Atsaukti (%d)##histUndo', nUndo), nUndo > 0, undoTip) then S.historyStep(player, true) end
+  im.SameLine()
+  if button(string.format('Grazinti (%d) >##histRedo', nRedo), nRedo > 0, redoTip) then S.historyStep(player, false) end
+  -- (a press above just took a step: the lists are shorter now)
+  local last = h and h.undo[#h.undo]
+  if last then
+    im.SameLine()
+    ui_imgui.TextColored(im.ImVec4(0.6, 0.6, 0.63, 1), S.esc(string.format(L('Paskutinis: %s'), S.historyText(last.what))))
+  end
 end
 
 S.tickUndo = function(dt)
@@ -5535,6 +6446,8 @@ S.onInstability = function(vid, returnData)
   S.undo[vid] = nil
   local veh = getObjectByID(vid)
   if not veh then return end
+  -- the change is gone: off the undo / redo lists too
+  if u.revert then pcall(u.revert) end
   -- setPosRot places the car anew from its initial node positions (like the game's safeTeleport):
   -- setPositionRotation moves it from where its nodes are now, and a blown up car's are NaN - the
   -- car came back at NaN and blew up again. The game's spawn turn: quat(0, 0, 1, 0) * rotation.
@@ -5569,7 +6482,7 @@ local function respawnWithConfig(target, mutate)
   local cfg = deepcopy(d.config)
   cfg.partAttacher = type(cfg.partAttacher) == 'table' and cfg.partAttacher or {}
   mutate(cfg)
-  S.armUndo(target, d.config)
+  S.armUndo(target, d.config).revert = S.pushHistory(target, d.config, cfg)
   target:respawn(serialize(cfg))
   return true
 end
@@ -5749,6 +6662,207 @@ local function vehicleIoCtx(vehId)
   end
   local ok, ioCtx = pcall(jbeamIO.startLoading, dirs)
   return ok and ioCtx or nil
+end
+
+-- points (a cid set) made f times as heavy, and every beam and torsion bar on them f times as stiff,
+-- damped and strong (an air bump stop's push: its surface): each point swings as fast as before
+-- (omega = sqrt(k / m), damping per mass the same), so the physics stay as stable as they were - only
+-- lighter. Just making points lighter can't work: a BeamNG point already sits near the physics step's
+-- limit for its beams (lightened alone, a pickup suspension went jelly and glitched). Tyre beams are
+-- never touched.
+S.scaleBeamKeys = {'beamSpring', 'beamDamp', 'beamDampRebound', 'beamDampFast', 'beamDampReboundFast',
+  'beamLimitSpring', 'beamLimitDamp', 'beamLimitDampRebound', 'springExpansion', 'dampExpansion', 'beamDeform',
+  'beamStrength', 'surface'}
+-- internalOnly: only the beams with both ends in the set; the ones to the rest (the car's own parts'
+-- suspension mounts) stay as they are, and the points on them are returned (boundary) for the
+-- stability check
+S.scaleNodeGroup = function(vehicle, set, f, internalOnly)
+  local defaultMass = tonumber(type(vehicle.options) == 'table' and vehicle.options.nodeWeight) or 25
+  local before, after, beams = 0, 0, 0
+  local boundary = {}
+  for cid, _ in pairs(set) do
+    local n = vehicle.nodes[cid]
+    if type(n) == 'table' then
+      local m = tonumber(n.nodeWeight) or defaultMass
+      before = before + m
+      n.nodeWeight = m * f
+      after = after + m * f
+    end
+  end
+  local function scale(t, keys)
+    for _, key in ipairs(keys) do
+      local v = t[key]
+      -- (FLT_MAX / math.huge: unbreakable, stays so)
+      if type(v) == 'number' and v > 0 and v < 1e30 then t[key] = v * f end
+    end
+  end
+  for _, b in pairs(type(vehicle.beams) == 'table' and vehicle.beams or {}) do
+    if type(b) == 'table' and (set[b.id1] or set[b.id2]) then
+      if b.wheelID == nil and (not internalOnly or (set[b.id1] and set[b.id2])) then
+        scale(b, S.scaleBeamKeys)
+        beams = beams + 1
+      elseif set[b.id1] then
+        boundary[b.id1] = true
+      elseif set[b.id2] then
+        boundary[b.id2] = true
+      end
+    end
+  end
+  for _, sec in ipairs({'torsionbars', 'torsionHydros'}) do
+    for _, tb in pairs(type(vehicle[sec]) == 'table' and vehicle[sec] or {}) do
+      if type(tb) == 'table' then
+        local ids, any, all = {tb.id1, tb.id2, tb.id3, tb.id4}, false, true
+        for _, id in ipairs(ids) do
+          if set[id] then any = true else all = false end
+        end
+        if any and (not internalOnly or all) then
+          scale(tb, {'spring', 'damp', 'deform', 'strength'})
+          beams = beams + 1
+        elseif any then
+          for _, id in ipairs(ids) do
+            if set[id] then boundary[id] = true end
+          end
+        end
+      end
+    end
+  end
+  return before, after, beams, boundary
+end
+
+-- the Weight tab (11): how much lighter everything the mod adds or swaps in is (added parts,
+-- suspension / subframe swaps, a gearbox swap; cfg addedMassCut %, 40 by default, at most 60) and
+-- the car's own parts (cfg ownMassCut %, at most 50). Lighter = its points and the beams on them
+-- together (S.scaleNodeGroup), so it moves the same and stays as stable. The tyres and every point a
+-- tyre's beams reach (the hub axle, the wheel's stabilizer / arm point) and points on a rail keep
+-- theirs - those beams aren't scaled, a lighter point on them would swing faster.
+S.addedMassCutDefault = 40
+S.addedMassFactor = 1 - S.addedMassCutDefault / 100
+-- a percent from the config (nil: the default) as a factor, and the percent
+S.massFactorOf = function(pct, default, maxPct)
+  local p = tonumber(pct)
+  if p == nil then p = default end
+  p = math.max(0, math.min(maxPct, p))
+  return 1 - p / 100, p
+end
+-- the added / swapped parts' factor of the vehicle loading now (onJbeamLoadingPhase2 sets it)
+S.lightenAdded = function(vehicle, set, label)
+  return S.lightenSet(vehicle, set, S.curAddedFactor or S.addedMassFactor, label)
+end
+S.lightenSet = function(vehicle, set, f, label, internalOnly)
+  if f >= 0.999 then return label .. ': its own weight (0%)' end
+  local keep = {}
+  for _, w in pairs(type(vehicle.wheels) == 'table' and vehicle.wheels or {}) do
+    if type(w) == 'table' then
+      for _, key in ipairs({'node1', 'node2', 'nodeArm', 'nodeStabilizer', 'nodeS'}) do
+        if type(w[key]) == 'number' then keep[w[key]] = true end
+      end
+    end
+  end
+  for _, b in pairs(type(vehicle.beams) == 'table' and vehicle.beams or {}) do
+    if type(b) == 'table' and b.wheelID ~= nil then
+      if type(b.id1) == 'number' then keep[b.id1] = true end
+      if type(b.id2) == 'number' then keep[b.id2] = true end
+    end
+  end
+  for _, sn in pairs(type(vehicle.slidenodes) == 'table' and vehicle.slidenodes or {}) do
+    if type(sn) == 'table' and type(sn.id) == 'number' then keep[sn.id] = true end
+  end
+  local light = {}
+  for cid, _ in pairs(set) do
+    local n = vehicle.nodes[cid]
+    if type(n) == 'table' and n.wheelID == nil and not keep[cid] then light[cid] = true end
+  end
+  local before, after, beams, boundary = S.scaleNodeGroup(vehicle, light, f, internalOnly)
+  -- (the points whose beams to the rest stayed as they were: as heavy as those beams need)
+  if internalOnly and next(boundary) then
+    local okS, errS = pcall(stabilizeNodes, vehicle, boundary, label .. ' mounts')
+    if not okS then log('E', logTag, label .. ': stability check failed: ' .. tostring(errS)) end
+  end
+  return string.format('%s: %.0f kg -> %.0f kg (x%.2f, %d beams on them as much softer - each point swings as before)',
+    label, before, after, f, beams)
+end
+
+-- the car's own parts lighter (cfg ownMassCut %): every point the mod didn't add or swap in - not
+-- the added parts (upa<i>_), the mod's helper points (upa.. / ups..), the swapped-in parts (upa_..),
+-- nor anything below a swapped part's slot (its donor's sub parts keep their own names)
+S.lightenOwn = function(vehicle, marker)
+  local f, pct = S.massFactorOf(marker.ownMassCut, 0, 50)
+  if f >= 0.999 then return nil end
+  local paths, prefixes = {}, {}
+  for kind, _ in pairs(type(marker.partSwaps) == 'table' and marker.partSwaps or {}) do
+    local alias = partSwapAlias(kind)
+    prefixes[#prefixes + 1] = partSwapPrefix(kind)
+    for _, n in pairs(vehicle.nodes) do
+      if type(n) == 'table' and n.partOrigin == alias and type(n.partPath) == 'string' and n.partPath:sub(-#alias) == alias then
+        paths[#paths + 1] = n.partPath:sub(1, #n.partPath - #alias)
+        break
+      end
+    end
+  end
+  -- the suspension stays as the car has it (hubs, uprights, arms, springs, dampers, brakes, steering,
+  -- sway bars): lightened with the rest, its springs and dampers went softer while the hubs and tyres
+  -- (never lightened) kept their weight - the rear bounced after every spawn. Its parts: the ones
+  -- the hubs are in or one beam away from them, and the ones named so
+  local hub = {}
+  for _, w in pairs(type(vehicle.wheels) == 'table' and vehicle.wheels or {}) do
+    if type(w) == 'table' then
+      for _, key in ipairs({'node1', 'node2', 'nodeArm', 'nodeStabilizer'}) do
+        if type(w[key]) == 'number' then hub[w[key]] = true end
+      end
+    end
+  end
+  local suspParts = {}
+  local function notePart(cid)
+    local n = vehicle.nodes[cid]
+    if type(n) == 'table' and type(n.partOrigin) == 'string' then suspParts[n.partOrigin] = true end
+  end
+  for cid, _ in pairs(hub) do notePart(cid) end
+  for _, b in pairs(type(vehicle.beams) == 'table' and vehicle.beams or {}) do
+    if type(b) == 'table' and b.wheelID == nil then
+      if hub[b.id1] then notePart(b.id2) end
+      if hub[b.id2] then notePart(b.id1) end
+    end
+  end
+  -- (never the body / frame - the part with the most points - even if a hub is beamed to it)
+  local perPart, biggest, most = {}, nil, 0
+  for _, n in pairs(vehicle.nodes) do
+    if type(n) == 'table' and type(n.partOrigin) == 'string' then
+      perPart[n.partOrigin] = (perPart[n.partOrigin] or 0) + 1
+      if perPart[n.partOrigin] > most then biggest, most = n.partOrigin, perPart[n.partOrigin] end
+    end
+  end
+  if biggest then suspParts[biggest] = nil end
+  S.suspPartWords = S.suspPartWords or {'suspension', 'hub', 'brake', 'coilover', 'shock', 'strut', 'spring',
+    'swaybar', 'sway_bar', 'steering', 'knuckle', 'leaf', 'axle_f', 'axle_r', 'wheeldata'}
+  local set, kept = {}, 0
+  for _, n in pairs(vehicle.nodes) do
+    if type(n) == 'table' and type(n.cid) == 'number' then
+      local name, po, pp = tostring(n.name or ''), tostring(n.partOrigin or ''), tostring(n.partPath or '')
+      local added = name:find('^upa') ~= nil or name:find('^ups') ~= nil or po:find('^upa_') ~= nil
+      for _, p in ipairs(prefixes) do
+        if added then break end
+        added = name:sub(1, #p) == p
+      end
+      for _, p in ipairs(paths) do
+        if added then break end
+        added = pp:sub(1, #p) == p
+      end
+      local susp = suspParts[po] == true
+      if not susp then
+        local low = po:lower()
+        for _, word in ipairs(S.suspPartWords) do
+          if low:find(word, 1, true) then
+            susp = true
+            break
+          end
+        end
+      end
+      if susp and not added then kept = kept + 1 end
+      if not added and not susp then set[n.cid] = true end
+    end
+  end
+  log('I', logTag, string.format('your vehicle\'s own parts: %d points of its suspension stay as they are', kept))
+  return S.lightenSet(vehicle, set, f, string.format('your vehicle\'s own parts -%d%%', pct), true)
 end
 
 -- names of the car's gearbox parts below its engine slot; they stay as they are
@@ -8637,6 +9751,9 @@ S.partReason = function(part, ioCtx, depth)
     end
   end
   if meshes > 0 and (nodes == 0 or not meshOwn) then return 'nomesh' end
+  -- only props (a hydraulic handbrake's lever on its car's shifter nodes): their models hang on their
+  -- own car's nodes, like a mesh on its car's body - it can come as its model (S.meshNodesFor)
+  if nodes == 0 and meshes == 0 and #S.propMeshRows(part.props, {}) > 0 then return 'nomesh' end
   -- the loaded part's slots come as a list of slot tables (no header row)
   local slots = 0
   for _, s in ipairs(part.slots2 or part.slots or {}) do
@@ -10652,6 +11769,7 @@ local function drawPartSelectable(p)
     S.selectedIsEngine = false
   end
   S.partHover(p.name)
+  S.favContext(p.name, false, p.label)
 end
 
 local function drawEngineFolder()
@@ -10663,6 +11781,7 @@ local function drawEngineFolder()
         S.selectedIsEngine = true
       end
       S.partHover(p.name)
+      S.favContext(p.name, true, p.label)
     end
     im.TreePop()
   end
@@ -10680,6 +11799,7 @@ local function drawEngineFolder()
           S.selectedIsEngine = kind
         end
         S.partHover(p.name)
+        S.favContext(p.name, kind, p.label)
       end
       im.TreePop()
     end
@@ -10691,6 +11811,7 @@ local function drawEngineFolder()
         S.selectedIsEngine = 'gearbox'
       end
       S.partHover(p.name)
+      S.favContext(p.name, 'gearbox', p.label)
     end
     im.TreePop()
   end
@@ -10702,6 +11823,7 @@ local function drawEngineFolder()
         S.selectedIsEngine = 'fi'
       end
       S.partHover(p.name)
+      S.favContext(p.name, 'fi', p.label)
     end
     im.TreePop()
   end
@@ -10713,6 +11835,7 @@ local function drawEngineFolder()
         S.selectedIsEngine = 'radiator'
       end
       S.partHover(p.name)
+      S.favContext(p.name, 'radiator', p.label)
     end
     im.TreePop()
   end
@@ -10786,6 +11909,7 @@ S.drawSlotTree = function(partName, path, depth)
               S.treeChoice[p] = name
             end
             S.partHover(name)
+            S.favContext(name, false, e and e.label or name)
           end
         end
         if #subSlots > 0 then
@@ -10841,9 +11965,82 @@ S.drawAllCarsSearch = function(s, player)
       S.pickFromAll(p, player)
     end
     if here then S.partHover(p.name) end
+    S.favContext(p.name, false, p.label, p.model == 'common' and S.selectedModel or p.model)
   end
   if #hits == 0 then imText('Nieko nerasta.') end
   if #hits > maxListedParts then imText(string.format('... ir dar %d', #hits - maxListedParts)) end
+end
+
+--------------------------------------------------------------------------------
+-- favourite parts (a Discord idea: parts used on build after build, from any car or mod, without
+-- scrolling for them every time). A right click on a part in any list, or the button under the list,
+-- adds it; the "Favourite parts" folder at the top of the list picks its car and the part at once.
+-- Kept in settings/partAttacher/favorites.json: {model, part, kind (nil a part, true an engine,
+-- 'susp_F' / 'gearbox' / 'fi' / 'radiator'... a swap folder's), label}
+--------------------------------------------------------------------------------
+S.favFile = '/settings/partAttacher/favorites.json'
+S.favLoad = function()
+  if S.favs then return S.favs end
+  S.favs = {}
+  local ok, data = pcall(jsonReadFile, S.favFile)
+  for _, f in ipairs(ok and type(data) == 'table' and type(data.list) == 'table' and data.list or {}) do
+    if type(f) == 'table' and type(f.model) == 'string' and type(f.part) == 'string' then S.favs[#S.favs + 1] = f end
+  end
+  return S.favs
+end
+S.favIndex = function(part, kind)
+  for i, f in ipairs(S.favLoad()) do
+    if f.part == part and (f.kind or false) == (kind or false) then return i end
+  end
+  return nil
+end
+S.favToggle = function(model, part, kind, label)
+  if type(model) ~= 'string' or type(part) ~= 'string' then return end
+  local i = S.favIndex(part, kind)
+  if i then
+    table.remove(S.favs, i)
+  else
+    S.favs[#S.favs + 1] = {model = model, part = part, kind = kind or nil, label = tostring(label or part)}
+  end
+  local ok, err = pcall(jsonWriteFile, S.favFile, {list = S.favs}, true)
+  if not ok then log('E', logTag, 'saving the favourite parts failed: ' .. tostring(err)) end
+end
+-- the right click menu of a part row (right after its Selectable)
+S.favContext = function(part, kind, label, model)
+  if ui_imgui.BeginPopupContextItem('##favctx' .. tostring(kind) .. tostring(part)) then
+    local on = S.favIndex(part, kind) ~= nil
+    if ui_imgui.MenuItem1(L(on and 'Isimti is megstamu' or 'Prideti prie megstamu')) then
+      S.favToggle(model or S.selectedModel, part, kind, label)
+    end
+    ui_imgui.EndPopup()
+  end
+end
+-- a car's name as the model list shows it
+S.modelLabelOf = function(model)
+  if S.modelLabelsFor ~= S.modelList then
+    S.modelLabelsFor, S.modelLabels = S.modelList, {}
+    for _, m in ipairs(type(S.modelList) == 'table' and S.modelList or {}) do S.modelLabels[m.key] = m.label end
+  end
+  return S.modelLabels[model] or model
+end
+-- the folder at the top of the part list
+S.drawFavFolder = function()
+  local favs = S.favLoad()
+  if #favs == 0 then return end
+  if im.TreeNode1(string.format('Megstamos detales  (%d)##favourites', #favs)) then
+    for i, f in ipairs(favs) do
+      local kind = f.kind or false
+      local sel = f.model == S.selectedModel and f.part == S.selectedPartName and kind == (S.selectedIsEngine or false)
+      if ui_imgui.Selectable1(string.format('%s   -   %s##fav%d', tostring(f.label or f.part), tostring(S.modelLabelOf(f.model)), i), sel) then
+        selectModel(f.model)
+        S.selectedPartName, S.selectedIsEngine = f.part, kind
+      end
+      if f.model == S.selectedModel then S.partHover(f.part) end
+      S.favContext(f.part, kind, f.label, f.model)
+    end
+    im.TreePop()
+  end
+  im.Separator()
 end
 
 --------------------------------------------------------------------------------
@@ -10937,6 +12134,7 @@ local function drawSpawnSection(player)
     else
       -- the swap folders, then the model's slot tree like the game's Parts menu, and at the bottom
       -- every part by type (common parts and other vehicles' too)
+      S.drawFavFolder()
       drawEngineFolder()
       if S.partMain then
         im.Separator()
@@ -10995,6 +12193,18 @@ local function drawSpawnSection(player)
   if im.IsItemHovered() then im.SetTooltip('Detale atsiras tik kaip modelis: nesveria, nesimusa, nelusta, tik juda kartu su masina. Detales be savo modelio tasku (radiatorius...) taip rodomos visada.') end
   im.Checkbox('Auto vieta', S.autoFitPtr)
   if im.IsItemHovered() then im.SetTooltip('Nauja detale atsiras ten, kur stovi tavo masinos tokia pati detale (buferis ant buferio, kapotas ant kapoto).') end
+  -- the picked part into / out of the favourites (the folder at the top of the list)
+  if S.selectedPartName then
+    im.SameLine()
+    local favOn = S.favIndex(S.selectedPartName, S.selectedIsEngine or false) ~= nil
+    if im.SmallButton(favOn and 'Isimti is megstamu##favbtn' or 'Prideti prie megstamu##favbtn') then
+      local e = S.partEntries[S.selectedPartName]
+      S.favToggle(S.selectedModel, S.selectedPartName, S.selectedIsEngine or false, e and e.label or S.selectedPartName)
+    end
+    if im.IsItemHovered() then
+      im.SetTooltip('Megstamos detales - aplanke saraso virsuje, is bet kurios masinos ar modo: paspaudus pasirenkama jos masina ir ji pati. Prideti / isimti galima ir desiniu peles mygtuku ant detales sarase.')
+    end
+  end
   local label = swapKinds[S.selectedIsEngine] and (swapKinds[S.selectedIsEngine].label:upper() .. ' SWAP - perziura: ' .. tostring(S.selectedPartName))
     or S.selectedIsEngine == 'gearbox' and ('GEARBOX SWAP - perziura: ' .. tostring(S.selectedPartName))
     or S.selectedIsEngine == 'radiator' and ('PRITAIKYTI RADIATORIU (logic): ' .. tostring(S.selectedPartName))
@@ -11132,6 +12342,402 @@ S.scaleRow = function(label, ptr)
   return apply
 end
 
+--------------------------------------------------------------------------------
+-- gizmo: the selected preview moved, turned and sized with the mouse, like in the World Editor.
+-- The game's own World Editor gizmo is used (worldEditorCppApi + debugDrawer:drawAxisGizmo; its Lua
+-- side, editor/api/gizmo.lua, is done here without the editor). "Simple gizmo" draws our own (thick
+-- lines on top of everything) in case the game's one doesn't show outside the editor.
+-- Move: arrows along the car's axes (= the X / Y / Z sliders). Turn: rings around the part's own
+-- axes (the sliders get the new angles). Size: the part's own axes, applied when the mouse is let go
+-- (the preview is built again). The node grabber (left mouse on a vehicle) is off while it shows.
+--------------------------------------------------------------------------------
+S.gizmoModePtr = im.IntPtr(0) -- 0 off, 1 move, 2 turn, 3 size (the editor's gizmo modes are 1 / 2 / 3 too)
+S.gizmoSimplePtr = im.BoolPtr(false)
+S.gizmoNames = {'Isjungta', 'Perkelti', 'Sukti', 'Dydis'}
+S.gizmo = {}
+
+S.gizmoCanScale = function(e)
+  return e.mode == 'part' or e.mode == 'meshonly' or e.mode == 'partswap' or e.mode == 'engine' or e.mode == 'gearbox'
+end
+
+-- the size the sliders hold now, per axis
+S.gizmoScaleNow = function(e)
+  if e.perAxisPtr and e.perAxisPtr[0] then return {e.scaleAxis[1][0], e.scaleAxis[2][0], e.scaleAxis[3][0]} end
+  local s = e.scale and e.scale[0] or 1
+  return {s, s, s}
+end
+
+-- a matrix with a rotation's axes as its columns (the editor's convention: column 1 forward,
+-- column 2 up, column 3 the position)
+S.gizmoMatrix = function(q, pos)
+  local m = MatrixF(true)
+  m:setColumn(0, q * vec3(1, 0, 0))
+  m:setColumn(1, q * vec3(0, 1, 0))
+  m:setColumn(2, q * vec3(0, 0, 1))
+  if pos then m:setColumn(3, pos) end
+  return m
+end
+
+-- a rotation (part jbeam frame -> car jbeam frame) as the turn sliders' degrees: the inverse of
+-- eulerToQuat (MatrixF euler of -x, -y, -z)
+S.quatToRot = function(q)
+  local eu = S.gizmoMatrix(q):toEuler()
+  local rx, ry, rz = -math.deg(eu.x), -math.deg(eu.y), -math.deg(eu.z)
+  if not S.gizmoEulerChecked then
+    S.gizmoEulerChecked = true
+    local back = eulerToQuat(rx, ry, rz)
+    local dot = math.abs(back.x * q.x + back.y * q.y + back.z * q.z + back.w * q.w)
+    if dot < 0.999 then log('W', logTag, string.format('gizmo: the turn does not convert back to the sliders (%.4f)', dot)) end
+  end
+  return rx, ry, rz
+end
+
+-- where the gizmo is: the part's pivot in the world, the car's frame Rt (car jbeam -> world) and the
+-- part's Rdes (part jbeam -> world) - the pose holdGhost holds the preview at
+S.gizmoPose = function(e)
+  local target = getVeh(e.targetId)
+  if not (target and e.tA and e.pivot) then return nil end
+  local Rt, wA, iA = nodeFrameRot(target, e.tA, e.tB, e.tC)
+  local Roff = offsetRot(e)
+  return {pos = wA + Rt * (e.pivot + offsetVec(e) - iA), Rt = Rt, Rdes = Roff * Rt}
+end
+
+-- the node grabber (left mouse on a vehicle pulls it) is off while a gizmo shows: a drag on the gizmo
+-- would pull the car under it too
+S.gizmoBlockGrab = function(on)
+  if S.gizmoGrabBlocked == on then return end
+  S.gizmoGrabBlocked = on
+  pcall(function()
+    local f = core_input_actionFilter
+    if on then f.setGroup('partAttacherGizmo', f.createActionTemplate({'nodegrabber'})) end
+    f.addAction(0, 'partAttacherGizmo', on)
+  end)
+end
+
+S.gizmoBegin = function(e, pose, mode, extra)
+  local d = {id = e.id, mode = mode, pos0 = pose.pos, Rt0 = pose.Rt, Rdes0 = pose.Rdes, off0 = offsetVec(e),
+    scale0 = S.gizmoScaleNow(e)}
+  for k, v in pairs(extra or {}) do d[k] = v end
+  S.gizmo.drag = d
+end
+
+-- the dragged gizmo's pose into the sliders: a new world position (move), a new part rotation (turn),
+-- a new size per axis (size: shown, applied on letting go)
+S.gizmoApply = function(e, pos, Rdes, scale)
+  local d = S.gizmo.drag
+  if not d then return end
+  if d.mode == 1 and pos then
+    local o = d.off0 + d.Rt0:inversed() * (pos - d.pos0)
+    e.off[1][0], e.off[2][0], e.off[3][0] = o.x, o.y, o.z
+  elseif d.mode == 2 and Rdes then
+    e.rot[1][0], e.rot[2][0], e.rot[3][0] = S.quatToRot(Rdes * d.Rt0:inversed())
+  elseif d.mode == 3 and scale then
+    d.scale = {}
+    for i = 1, 3 do d.scale[i] = math.min(10, math.max(0.05, scale[i])) end
+  end
+end
+
+S.gizmoEnd = function(e)
+  local d = S.gizmo.drag
+  S.gizmo.drag = nil
+  if not (d and d.mode == 3 and d.scale and S.gizmoCanScale(e)) then return end
+  local s = d.scale
+  if not e.perAxisPtr[0] and math.abs(s[1] - s[2]) < 1e-3 and math.abs(s[2] - s[3]) < 1e-3 then
+    e.scale[0] = s[1]
+  else
+    e.perAxisPtr[0] = true
+    for i = 1, 3 do e.scaleAxis[i][0] = s[i] end
+  end
+  local b = e.builtScale or {1, 1, 1}
+  if math.abs(s[1] - b[1]) > 1e-3 or math.abs(s[2] - b[2]) > 1e-3 or math.abs(s[3] - b[3]) > 1e-3 then
+    S.rescaleGhost(e)
+  end
+end
+
+-- the size being dragged, shown at the gizmo
+S.gizmoScaleText = function(pos)
+  local d = S.gizmo.drag
+  if not (d and d.mode == 3 and d.scale) then return end
+  local s = d.scale
+  local t = (math.abs(s[1] - s[2]) < 1e-3 and math.abs(s[2] - s[3]) < 1e-3) and string.format('x%.2f', s[1])
+    or string.format('x%.2f / %.2f / %.2f', s[1], s[2], s[3])
+  debugDrawer:drawTextAdvanced(pos, String(t), ColorF(1, 1, 1, 1), true, false, ColorI(20, 20, 20, 200))
+end
+
+S.gizmoNativeOk = function()
+  local api = rawget(_G, 'worldEditorCppApi')
+  return api ~= nil and api.setAxisGizmoTransform ~= nil and api.onAxisGizmoMouseDown ~= nil
+    and rawget(_G, 'debugDrawer') ~= nil and rawget(_G, 'getCameraMouseRay') ~= nil
+end
+
+-- the game's World Editor gizmo (editor/api/gizmo.lua's updateAxisGizmo, without the editor and
+-- without pausing the game)
+S.gizmoNative = function(e, pose, mode)
+  local api = worldEditorCppApi
+  local io = im.GetIO()
+  local mp = im.GetMousePos()
+  local mousePos = Point2I(mp.x, mp.y)
+  if not S.gizmo.drag then
+    local sc = mode == 3 and S.gizmoScaleNow(e) or {1, 1, 1}
+    local m = S.gizmoMatrix(mode == 1 and pose.Rt or pose.Rdes, pose.pos)
+    api.setAxisGizmoMode(mode)
+    api.setAxisGizmoAlignment(1) -- local: the gizmo's axes are the matrix's (the car's / the part's)
+    api.setAxisGizmoTransform(m, pose.pos, vec3(sc[1], sc[2], sc[3]))
+  end
+  pcall(api.setEventControlModifiers, io.KeyShift == true, io.KeyAlt == true, io.KeyCtrl == true)
+  local ray = getCameraMouseRay()
+  if ray then
+    if not S.gizmo.drag and im.IsMouseClicked(0) and not io.WantCaptureMouse then
+      api.onAxisGizmoMouseDown(mousePos, ray.pos, ray.dir)
+      if api.getAxisGizmoSelectedElement() ~= -1 then S.gizmoBegin(e, pose, mode) end
+    elseif S.gizmo.drag and not im.IsMouseDown(0) then
+      api.onAxisGizmoMouseUp(mousePos, ray.pos, ray.dir)
+      S.gizmoEnd(e)
+    elseif S.gizmo.drag then
+      api.onAxisGizmoMouseDragged(mousePos, ray.pos, ray.dir)
+      local m = api.getAxisGizmoTransform()
+      local f, u = vec3(m:getColumn(1)), vec3(m:getColumn(2))
+      local Rdes = f:length() > 1e-6 and u:length() > 1e-6 and quatFromDir(f:normalized(), u:normalized()) or nil
+      local sc = mode == 3 and vec3(api.getAxisGizmoScale()) or nil
+      S.gizmoApply(e, vec3(m:getColumn(3)), Rdes, sc and {sc.x, sc.y, sc.z})
+    else
+      api.onAxisGizmoMouseMove(mousePos, ray.pos, ray.dir)
+    end
+  end
+  debugDrawer:drawAxisGizmo()
+  S.gizmoScaleText(pose.pos)
+end
+
+-- closest point on the line p + a*s to the ray o + d*t (a, d of length 1): s, or nil when parallel
+S.lineRayParam = function(p, a, o, d)
+  local w = p - o
+  local b = a:dot(d)
+  local den = 1 - b * b
+  if den < 1e-6 then return nil end
+  return (b * d:dot(w) - a:dot(w)) / den
+end
+
+-- where the ray o + d*t meets the plane through p across a (nil: behind or along it)
+S.rayPlane = function(o, d, p, a)
+  local den = a:dot(d)
+  if math.abs(den) < 1e-4 then return nil end
+  local t = a:dot(p - o) / den
+  if t <= 0 then return nil end
+  return o + d * t
+end
+
+-- v turned about the axis a (length 1) by ang radians (right hand)
+S.rotAbout = function(v, a, ang)
+  local c, s = math.cos(ang), math.sin(ang)
+  return v * c + a:cross(v) * s + a * (a:dot(v) * (1 - c))
+end
+
+-- our own gizmo: arrows (move), rings (turn) or arrows with squares and a centre square (size), as
+-- thick lines drawn on top of everything; picked and dragged with the mouse ray
+S.gizmoSimple = function(e, pose, mode)
+  local ray = getCameraMouseRay()
+  if not ray then return end
+  local o, d = vec3(ray.pos), vec3(ray.dir):normalized()
+  local io = im.GetIO()
+  local drag = S.gizmo.drag
+  local p = pose.pos
+  local q = mode == 1 and pose.Rt or pose.Rdes
+  local len = math.max(0.15, (p - o):length() * 0.13)
+  local axes = {q * vec3(1, 0, 0), q * vec3(0, 1, 0), q * vec3(0, 0, 1)}
+  local pick = len * 0.09
+
+  -- what the mouse is over: {kind = 'axis' / 'ring' / 'centre', i}
+  local hot
+  if drag then
+    hot = drag.handle
+  else
+    local best = math.huge
+    if mode == 2 then
+      for i = 1, 3 do
+        local x = S.rayPlane(o, d, p, axes[i])
+        if x then
+          local miss = math.abs((x - p):length() - len)
+          local t = (x - o):length()
+          if miss < pick and t < best then best, hot = t, {kind = 'ring', i = i} end
+        end
+      end
+    else
+      if mode == 3 then
+        local x = S.rayPlane(o, d, p, d)
+        if x and (x - p):length() < len * 0.14 then best, hot = (x - o):length(), {kind = 'centre'} end
+      end
+      for i = 1, 3 do
+        local s = S.lineRayParam(p, axes[i], o, d)
+        if s then
+          s = math.max(len * 0.2, math.min(len * 1.25, s))
+          local c = p + axes[i] * s
+          local w = c - o
+          local miss = (w - d * w:dot(d)):length()
+          local t = w:dot(d)
+          if miss < pick and t > 0 and t < best and not (hot and hot.kind == 'centre') then best, hot = t, {kind = 'axis', i = i} end
+        end
+      end
+    end
+    if hot and im.IsMouseClicked(0) and not io.WantCaptureMouse then
+      local extra = {handle = hot}
+      if hot.kind == 'axis' then
+        extra.s0 = S.lineRayParam(p, axes[hot.i], o, d)
+        extra.axis = axes[hot.i]
+      elseif hot.kind == 'ring' then
+        extra.axis = axes[hot.i]
+        extra.x0 = S.rayPlane(o, d, p, axes[hot.i])
+      else
+        extra.normal = d
+        extra.x0 = S.rayPlane(o, d, p, d)
+      end
+      S.gizmoBegin(e, pose, mode, extra)
+      drag = S.gizmo.drag
+    end
+  end
+
+  -- dragging: the mouse ray against the axis / ring / plane picked at the start
+  if drag then
+    if not im.IsMouseDown(0) then
+      S.gizmoEnd(e)
+      drag = nil
+    else
+      local h = drag.handle
+      if h.kind == 'axis' and drag.s0 then
+        local s = S.lineRayParam(drag.pos0, drag.axis, o, d)
+        if s then
+          if mode == 1 then
+            S.gizmoApply(e, drag.pos0 + drag.axis * (s - drag.s0))
+          elseif mode == 3 and math.abs(drag.s0) > 1e-4 then
+            local sc = {drag.scale0[1], drag.scale0[2], drag.scale0[3]}
+            sc[h.i] = sc[h.i] * math.max(0.05, s / drag.s0)
+            S.gizmoApply(e, nil, nil, sc)
+          end
+        end
+      elseif h.kind == 'ring' and drag.x0 then
+        local x = S.rayPlane(o, d, drag.pos0, drag.axis)
+        if x then
+          local a = drag.axis
+          local v0, v1 = drag.x0 - drag.pos0, x - drag.pos0
+          local ang = math.atan2(a:dot(v0:cross(v1)), v0:dot(v1))
+          local f = S.rotAbout(drag.Rdes0 * vec3(0, 1, 0), a, ang)
+          local u = S.rotAbout(drag.Rdes0 * vec3(0, 0, 1), a, ang)
+          S.gizmoApply(e, nil, quatFromDir(f:normalized(), u:normalized()))
+        end
+      elseif h.kind == 'centre' and drag.x0 then
+        local x = S.rayPlane(o, d, drag.pos0, drag.normal)
+        local r0 = (drag.x0 - drag.pos0):length()
+        if x and r0 > 1e-4 then
+          local k = math.max(0.05, (x - drag.pos0):length() / r0)
+          S.gizmoApply(e, nil, nil, {drag.scale0[1] * k, drag.scale0[2] * k, drag.scale0[3] * k})
+        end
+      end
+    end
+  end
+
+  -- drawing (where the part is now)
+  if not S.gizmoCol then
+    S.gizmoCol = {ColorF(0.95, 0.22, 0.2, 1), ColorF(0.35, 0.9, 0.3, 1), ColorF(0.25, 0.5, 1, 1)}
+    S.gizmoHotCol = ColorF(1, 0.85, 0.1, 1)
+    S.gizmoCentreCol = ColorF(0.9, 0.9, 0.9, 1)
+  end
+  local function col(i, kind)
+    if hot and hot.kind == kind and (kind == 'centre' or hot.i == i) then return S.gizmoHotCol end
+    return S.gizmoCol[i] or S.gizmoCentreCol
+  end
+  local function line(a, b, c, w) debugDrawer:drawLineInstance(a, b, w or 4, c, false) end
+  if mode == 2 then
+    local n = 48
+    for i = 1, 3 do
+      local a = axes[i]
+      local b1 = axes[i % 3 + 1]
+      local b2 = a:cross(b1)
+      local c = col(i, 'ring')
+      local prev = p + b1 * len
+      for k = 1, n do
+        local ang = k / n * 2 * math.pi
+        local cur = p + (b1 * math.cos(ang) + b2 * math.sin(ang)) * len
+        line(prev, cur, c, 3)
+        prev = cur
+      end
+    end
+  else
+    for i = 1, 3 do
+      local a = axes[i]
+      local c = col(i, 'axis')
+      local tip = p + a * len
+      line(p + a * len * 0.15, tip, c, 4)
+      local side1 = axes[i % 3 + 1] * len * 0.07
+      local side2 = axes[(i + 1) % 3 + 1] * len * 0.07
+      if mode == 1 then
+        local head = tip + a * len * 0.25
+        for _, sd in ipairs({side1, side1 * -1, side2, side2 * -1}) do line(tip + sd, head, c, 3) end
+      else
+        local box = {tip + side1 + side2, tip + side1 - side2, tip - side1 - side2, tip - side1 + side2}
+        for k = 1, 4 do line(box[k], box[k % 4 + 1], c, 3) end
+      end
+    end
+    if mode == 3 then
+      -- the centre square (the whole part's size) faces the camera
+      local r = d:cross(vec3(0, 0, 1))
+      if r:length() < 1e-3 then r = vec3(1, 0, 0) end
+      r = r:normalized() * len * 0.1
+      local u = r:cross(d):normalized() * len * 0.1
+      local c = col(0, 'centre')
+      local box = {p + r + u, p + r - u, p - r - u, p - r + u}
+      for k = 1, 4 do line(box[k], box[k % 4 + 1], c, 3) end
+    end
+  end
+  S.gizmoScaleText(p + vec3(0, 0, len * 0.4))
+end
+
+-- every frame: the gizmo of the selected preview while the window is open and a gizmo mode is on
+S.gizmoFrame = function()
+  local mode = S.gizmoModePtr[0]
+  local e = showWindow[0] and mode > 0 and selectedEntryId and entries[selectedEntryId] or nil
+  if e and (e.state ~= 'ready' or (mode == 3 and not S.gizmoCanScale(e))) then e = nil end
+  local pose = e and S.gizmoPose(e)
+  S.gizmoBlockGrab(pose ~= nil)
+  if not pose then
+    S.gizmo.drag = nil
+    if S.gizmo.nativeShown then
+      S.gizmo.nativeShown = false
+      pcall(function() worldEditorCppApi.setAxisGizmoSelectedElement(-1) end)
+    end
+    return
+  end
+  if S.gizmo.drag and S.gizmo.drag.id ~= e.id then S.gizmo.drag = nil end
+  if not S.gizmoSimplePtr[0] and S.gizmoNativeOk() then
+    local ok, err = pcall(S.gizmoNative, e, pose, mode)
+    if ok then
+      S.gizmo.nativeShown = true
+      return
+    end
+    log('E', logTag, 'the game gizmo failed, the simple one is used: ' .. tostring(err))
+    S.gizmoSimplePtr[0] = true
+    S.gizmo.drag = nil
+  end
+  S.gizmoSimple(e, pose, mode)
+end
+
+-- the gizmo buttons in section 2
+S.drawGizmoRow = function(e)
+  imText('Gizmo (pele):')
+  local n = S.gizmoCanScale(e) and 4 or 3
+  if S.gizmoModePtr[0] >= n then S.gizmoModePtr[0] = 0 end
+  for i = 1, n do
+    im.SameLine()
+    im.RadioButton2(S.gizmoNames[i] .. '##gizmo', S.gizmoModePtr, i - 1)
+  end
+  if S.gizmoModePtr[0] > 0 then
+    im.SameLine()
+    im.Checkbox('Paprastas gizmo', S.gizmoSimplePtr)
+    if im.IsItemHovered() then
+      im.SetTooltip('Jei zaidimo gizmo (is World Editor) nesimato - sitas nupiesia savo: storos linijos virs visko.')
+    end
+    im.TextColored(im.ImVec4(0.6, 0.6, 0.63, 1), 'Tempk rodykles, ziedus ar kubelius pele - slankikliai zemiau juda kartu. Dydis pritaikomas atleidus pele.')
+  end
+end
+
 local function drawGhostSection()
   local ids = {}
   for id, _ in pairs(entries) do ids[#ids + 1] = id end
@@ -11179,6 +12785,7 @@ local function drawGhostSection()
     if player and player:getID() ~= e.id and setupTarget(e, player) then msg('Taikinys pakeistas.') end
   end
 
+  S.drawGizmoRow(e)
   imText('Pozicija masinos atzvilgiu (-Y = pirmyn). Tiksli reiksme - irasyk laukelyje desineje')
   im.PushItemWidth(S.px(120))
   im.InputFloat('+/- zingsnis (m)', S.stepPtr, 0.01, 0.1, '%.3f')
@@ -11990,16 +13597,43 @@ S.weightInfo = function(player)
   local groups, own, total = {}, {}, 0
   local kinds = {}
   for kind, _ in pairs(swapKinds) do kinds[#kinds + 1] = kind end
+  -- what each group is made of (sub): its parts by origin, the mod's virtual frame / mount, the
+  -- donor's frame points a swap brought along, and the mass the stability check added
+  local subNode -- (set per node below)
   local function add(key, label, m, order)
     local g = groups[key]
     if not g then
-      g = {key = key, label = label, kg = 0, order = order}
+      g = {key = key, label = label, kg = 0, order = order, sub = {}}
       groups[key] = g
     end
     g.kg = g.kg + m
+    local n = subNode
+    local stab = math.min(m, math.max(0, tonumber(n.upaStab) or 0))
+    local nm, po = tostring(n.name or ''), tostring(n.partOrigin or '')
+    local s = (nm:find('upa?vf%d+$') and 'Virtualus remas / tvirtinimas')
+      or (S.weightImports[nm] and 'Donoro remo taskai')
+      or (po:find('^upa_swap_') and S.weightSwapPart[po:sub(10)]) or po
+    if s == '' then s = '?' end
+    g.sub[s] = (g.sub[s] or 0) + m - stab
+    if stab > 0 then g.sub['Prideta stabilumui'] = (g.sub['Prideta stabilumui'] or 0) + stab end
+  end
+  -- the swaps' imported donor frame points (their names in the car) and their donor parts
+  S.weightImports, S.weightSwapPart = {}, {}
+  for kind, _ in pairs(swapKinds) do
+    local sw = getPartSwap(id, kind)
+    if sw then
+      S.weightSwapPart[kind] = tostring(sw.part)
+      for _, n in ipairs(type(sw.importNodes) == 'table' and sw.importNodes or {}) do
+        if type(n) == 'table' and type(n[1]) == 'string' and not n[1]:find('^upvf') then
+          S.weightImports[partSwapPrefix(kind) .. n[1]] = true
+          S.weightImports[partSwapPrefix(kind) .. 'upav_' .. n[1]] = true
+        end
+      end
+    end
   end
   for _, n in pairs(vd.nodes) do
     if type(n) == 'table' then
+      subNode = n
       local m = tonumber(n.nodeWeight) or defaultMass
       total = total + m
       local name, po = tostring(n.name or ''), tostring(n.partOrigin or '')
@@ -12028,7 +13662,18 @@ S.weightInfo = function(player)
     end
   end
   local list = {}
-  for _, g in pairs(groups) do list[#list + 1] = g end
+  local logParts = {}
+  for _, g in pairs(groups) do
+    list[#list + 1] = g
+    local subs = {}
+    for s, kg in pairs(g.sub) do subs[#subs + 1] = {part = s, kg = kg} end
+    table.sort(subs, function(a, b) return a.kg > b.kg end)
+    g.subs = subs
+    local bits = {}
+    for k = 1, math.min(12, #subs) do bits[#bits + 1] = string.format('%s %.0f', subs[k].part, subs[k].kg) end
+    logParts[#logParts + 1] = string.format('%s %.0f kg [%s]', g.key, g.kg, table.concat(bits, ', '))
+  end
+  log('I', logTag, 'weight: ' .. table.concat(logParts, ' | '))
   table.sort(list, function(a, b)
     if a.order ~= b.order then return a.order < b.order end
     return a.kg > b.kg
@@ -12045,11 +13690,10 @@ S.weightInfo = function(player)
   return res
 end
 
--- section 3, weight: the total in kg and lbs, what brings it, and the weight wanted (every point
--- lighter by one factor, never below what the physics needs: S.applyTargetMass)
+-- tab 11, weight: the total in kg and lbs, what brings it, and how much lighter the added / swapped
+-- parts and the car's own parts are (S.lightenAdded / S.lightenOwn)
 S.drawWeightSection = function(player)
   local id = player:getID()
-  ui_imgui.SeparatorText(L('Svoris'))
   local okW, w = pcall(S.weightInfo, player)
   if not okW or type(w) ~= 'table' then
     imText('Nepavyko nuskaityti svorio.')
@@ -12062,12 +13706,13 @@ S.drawWeightSection = function(player)
   end
   for _, g in ipairs(w.groups) do
     local text = string.format('%s: %.0f kg (%.0f lbs, %.0f%%)', g.label, g.kg, g.kg * lbs, 100 * g.kg / math.max(1, w.total))
-    if g.key == 'own' and #w.own > 0 then
-      -- the car's own parts, the heaviest first (a hidden own body stays as a frame and weighs too)
-      if im.TreeNode1(text .. '##weightown') then
-        for k = 1, math.min(15, #w.own) do
-          local o = w.own[k]
-          ui_imgui.Text(S.esc(string.format('%s: %.0f kg', o.part, o.kg)))
+    if type(g.subs) == 'table' and #g.subs > 0 then
+      -- what it is made of, the heaviest first: its parts (a hidden own body stays as a frame and
+      -- weighs too), the mod's frame / mount, donor frame points, the mass the stability check added
+      if im.TreeNode1(text .. '##weight' .. g.key) then
+        for k = 1, math.min(15, #g.subs) do
+          local o = g.subs[k]
+          ui_imgui.Text(S.esc(string.format('%s: %.0f kg', L(o.part), o.kg)))
         end
         im.TreePop()
       end
@@ -12078,37 +13723,44 @@ S.drawWeightSection = function(player)
   if w.stab >= 1 then
     imText(string.format('Is to stabilumui pridetu mases: %.0f kg (sunkesni taskai, kad fizika nesprogtu)', w.stab))
   end
-  -- the weight wanted: from the lightest it can be up to its real weight
-  local maxKg, minKg = math.max(w.natural, w.total), math.min(w.min, w.total)
-  if S.weightFor ~= id or not S.weightPtr then
+  -- how much lighter the added / swapped parts and the car's own parts are (S.lightenAdded /
+  -- S.lightenOwn: points and the beams on them together, as stable as before); APPLY reloads
+  local pa = getPA(id)
+  if S.weightFor ~= id or not S.addedCutPtr then
     S.weightFor = id
-    S.weightPtr = im.FloatPtr(w.target or maxKg)
+    local _, a = S.massFactorOf(pa.addedMassCut, S.addedMassCutDefault, 60)
+    local _, o = S.massFactorOf(pa.ownMassCut, 0, 50)
+    S.addedCutPtr, S.ownCutPtr = im.FloatPtr(a), im.FloatPtr(o)
   end
-  sliderRow('Norimas svoris (kg)', S.weightPtr, 10, math.floor(minKg), math.ceil(maxKg), '%.0f kg')
-  S.weightPtr[0] = math.max(minKg, math.min(maxKg, S.weightPtr[0]))
-  imText(string.format('= %.0f lbs. Lengviausia galima: %.0f kg (%.0f lbs).', S.weightPtr[0] * lbs, minKg, minKg * lbs))
-  if im.IsItemHovered() then im.SetTooltip('Visi taskai (ne ratai) lengvinami vienodai, bet ne zemiau, nei reikia, kad fizika butu stabili - todel lengviausias svoris ribotas.') end
-  -- a weight tried before that blew the car up (S.onInstability undid it)
-  local failed = S.weightFailed and S.weightFailed[id]
-  if failed then
-    im.TextColored(im.ImVec4(1, 0.45, 0.3, 1), string.format('%d kg buvo per lengva sitai masinai (fizika nestabili) - rinkis daugiau.', failed))
+  ui_imgui.Separator()
+  sliderRow('Pridetos ir pakeistos detales lengvesnes (proc.)', S.addedCutPtr, 5, 0, 60, '%.0f %%')
+  if im.IsItemHovered() then
+    im.SetTooltip('Pridetos detales, pakeistos pakabos / subframe ir pavaru deze: ju taskai lengvesni, o sijos ant ju (svirtys, spyruokles, amortizatoriai) tiek pat minkstesnes - juda taip pat ir lieka stabilios. 0 - donoro svoris.')
   end
+  sliderRow('Tavo masinos detales lengvesnes (proc.)', S.ownCutPtr, 5, 0, 50, '%.0f %%')
+  if im.IsItemHovered() then
+    im.SetTooltip('Tavo masinos paciu detaliu (kebulo, variklio, salono...) taskai lengvesni, o sijos tarp ju tiek pat minkstesnes. Pakaba (stebules, svirtys, spyruokles, amortizatoriai, stabdziai) lieka kaip buvo - lengvesne masina sedi truputi auksciau ir kieciau, kaip tikra masina isemus is jos svori. Greiciau isibegeja ir sustoja.')
+  end
+  S.addedCutPtr[0] = math.max(0, math.min(60, S.addedCutPtr[0]))
+  S.ownCutPtr[0] = math.max(0, math.min(50, S.ownCutPtr[0]))
   if S.primaryButton('PRITAIKYTI##weight', im.ImVec2(S.px(200), 0)) then
-    local want = math.floor(S.weightPtr[0] + 0.5)
-    local set = want < maxKg - 1 and want or nil
-    if respawnWithConfig(player, function(cfg) cfg.partAttacher.targetMass = set end) then
-      -- if it blows up within a few seconds, the undo says it was too light (S.onInstability)
-      S.weightTry = set and {vid = id, want = want, at = os.clock()} or nil
-      if S.weightFailed and set and failed and want > failed then S.weightFailed[id] = nil end
-      msg(string.format('Svoris: %.0f kg (%.0f lbs).', want, want * lbs), 5)
+    local a, o = math.floor(S.addedCutPtr[0] + 0.5), math.floor(S.ownCutPtr[0] + 0.5)
+    if respawnWithConfig(player, function(cfg)
+      cfg.partAttacher.addedMassCut = a
+      cfg.partAttacher.ownMassCut = o > 0 and o or nil
+      cfg.partAttacher.targetMass = nil
+    end) then
+      msg(string.format('Svoris: pridetos detales -%d proc., tavo masina -%d proc.', a, o), 5)
     end
   end
-  if w.target then
-    im.SameLine()
-    if im.Button('Grazinti tikra svori##weightreset') then
-      S.weightPtr = nil
-      respawnWithConfig(player, function(cfg) cfg.partAttacher.targetMass = nil end)
-    end
+  im.SameLine()
+  if im.Button('Grazinti tikra svori##weightreset') then
+    S.addedCutPtr[0], S.ownCutPtr[0] = 0, 0
+    respawnWithConfig(player, function(cfg)
+      cfg.partAttacher.addedMassCut = 0
+      cfg.partAttacher.ownMassCut = nil
+      cfg.partAttacher.targetMass = nil
+    end)
   end
 end
 
@@ -13323,7 +14975,9 @@ S.spawnSavedCar = function(entry)
   local target = getPlayerVehicle(0)
   if target and target:getJBeamFilename() == model then
     local d = core_vehicle_manager.getVehicleData(target:getID())
-    if d and d.config then S.armUndo(target, d.config) end
+    if d and d.config then
+      S.armUndo(target, d.config).revert = S.pushHistory(target, d.config, cfg, {string.format('Uzkrauta issaugota masina: %s', entry.name)})
+    end
     target:respawn(serialize(cfg))
   else
     core_vehicles.replaceVehicle(model, {config = cfg})
@@ -13384,6 +15038,7 @@ S.tabs = {
   {id = 'front', label = 'Kebulas', title = '8. Priekio ar viso kebulo swap is kitos masinos'},
   {id = 'save', label = 'Issaugota', title = '9. Issaugotos masinos'},
   {id = 'interior', label = 'Salonas', title = '10. Salonas: vairas, pavaru rankena, sedynes is kitos masinos'},
+  {id = 'weight', label = 'Svoris', title = '11. Svoris: pridetos detales ir tavo masina'},
 }
 
 -- a bigger UI size waits for approval: this small window stays at the normal size in the middle of
@@ -13451,6 +15106,13 @@ local function drawWindow()
     im.PopStyleColor(1)
     local player = getPlayerVehicle(0)
     im.TextColored(im.ImVec4(0.7, 0.7, 0.73, 1), 'Masina: ' .. (player and (player.jbeam or '?') .. ' #' .. player:getID() or 'nera'))
+    if player then
+      local okH, errH = pcall(S.drawHistoryBar, player)
+      if not okH and errH ~= S.lastHistoryError then
+        S.lastHistoryError = errH
+        log('E', logTag, 'undo / redo buttons: ' .. tostring(errH))
+      end
+    end
     pcall(S.drawModProblems, player)
 
     -- what the tabs hold, with counts where it helps (previews open, parts / swaps on the car)
@@ -13480,10 +15142,7 @@ local function drawWindow()
         ui_imgui.SeparatorText(L('1. Pasirinkti detale'))
         drawSpawnSection(player)
       end,
-      inst = function()
-        drawInstalledSection(player)
-        if player then S.drawWeightSection(player) end
-      end,
+      inst = function() drawInstalledSection(player) end,
       dt = function() drawDrivetrainSection(player) end,
       susp = function() drawSuspSection(player) end,
       safe = function() S.drawSafetySection(player) end,
@@ -13491,6 +15150,9 @@ local function drawWindow()
       front = function() S.drawFrontSection(player) end,
       save = function() S.drawSavedSection(player) end,
       interior = function() S.drawInteriorSection(player) end,
+      weight = function()
+        if player then S.drawWeightSection(player) else imText('Isek i masina.') end
+      end,
     }
     if im.BeginTabBar('##partAttacherTabs', im.TabBarFlags_FittingPolicyResizeDown) then
       for _, t in ipairs(S.tabs) do
@@ -13665,9 +15327,17 @@ S.modOfFile = function(file)
       end
     end
     -- an unpacked mod (the game's mod manager knows only zips): by its folder
-    local real = tostring(FS:getFileRealPath(src) or '')
-    local folder = real:match('[/\\][Mm]ods[/\\]unpacked[/\\]([^/\\]+)[/\\]')
-    if folder then res = {name = folder, zip = folder .. ' (unpacked)', title = folder, file = src} end
+    local real = tostring(FS:getFileRealPath(src) or ''):gsub('\\', '/')
+    local folder = real:match('/[Mm]ods/unpacked/([^/]+)/')
+    if folder then
+      res = {name = folder, zip = folder .. ' (unpacked)', title = folder, file = src}
+      return
+    end
+    -- a zip the mod manager didn't match to its list (RoyalRenderings' F82 M4 zip with its
+    -- sddf82 screenDimmer went unguarded): by the zip in its real path
+    local zipPath = real:match('/[Mm]ods/(.-%.[Zz][Ii][Pp])')
+    local zip = zipPath and zipPath:match('([^/]+)$')
+    if zip then res = {name = zip, zip = zip, title = (zip:gsub('%.[Zz][Ii][Pp]$', '')), file = src} end
   end)
   S.modFileCache[src] = res
   return res or nil
@@ -13817,6 +15487,14 @@ local function onUpdate(dtReal, dtSim, dtRaw)
   pcall(S.checkFontScale)
   pcall(S.tickUndo, dtReal)
   drawWindow()
+  local okZ, errZ = pcall(S.gizmoFrame)
+  if not okZ then
+    log('E', logTag, 'gizmo: ' .. tostring(errZ))
+    S.gizmoModePtr[0] = 0
+    S.gizmo.drag = nil
+    pcall(S.gizmoBlockGrab, false)
+    msg('Gizmo isjungtas del klaidos - atsiusk beamng.log autoriui.', 8)
+  end
   local okH, errH = pcall(S.tickHover, dtReal)
   if not okH then
     if not S.hoverErr then log('E', logTag, 'part picture: ' .. tostring(errH)) end
@@ -14542,11 +16220,21 @@ S.applyCut = function(vehicle, cut, marker, opts)
   end
 
   -- the kept nodes at the cut the holders hang on: within 50 cm of the plane, at least 24 (the
-  -- holders' load spreads over them)
+  -- holders' load spreads over them). 1 kg or more on a car; a light part's points (a fender's or a
+  -- spoiler's 0.3 - 0.8 kg) are all under that, and its cut was dropped ("too few nodes stay at the
+  -- cut": the preview listed the cut and stayed whole) - there half of its heaviest point does (the
+  -- holder beams are sized to the node's mass)
+  local heaviest = 0
+  for cid, n in pairs(vehicle.nodes) do
+    if type(n) == 'table' and n.pos and not removed[cid] and ownNode(n) and n.wheelID == nil then
+      heaviest = math.max(heaviest, tonumber(n.nodeWeight) or defaultMass)
+    end
+  end
+  local minAnchor = math.min(1, 0.5 * heaviest)
   local kept = {}
   for cid, n in pairs(vehicle.nodes) do
     if type(n) == 'table' and n.pos and not removed[cid] and ownNode(n) and n.wheelID == nil
-      and (tonumber(n.nodeWeight) or defaultMass) >= 1 then
+      and (tonumber(n.nodeWeight) or defaultMass) >= minAnchor then
       kept[#kept + 1] = n
     end
   end
@@ -14935,6 +16623,8 @@ local function onJbeamLoadingPhase2(loadingProgress, objID, vehicle, unifyJourna
   if type(vehicle) ~= 'table' or type(vehicleConfig) ~= 'table' then return end
   local marker = vehicleConfig.partAttacher
   if type(marker) ~= 'table' then return end
+  -- the Weight tab: how much lighter this vehicle's added / swapped parts are (S.lightenAdded)
+  S.curAddedFactor = S.massFactorOf(marker.addedMassCut, S.addedMassCutDefault, 60)
 
   -- the donors' glowMap entries their parts' meshes need (else e.g. a brake disc has no texture)
   local okG, errG = pcall(S.addDonorGlowMaps, vehicle, marker)
@@ -14964,6 +16654,15 @@ local function onJbeamLoadingPhase2(loadingProgress, objID, vehicle, unifyJourna
   if marker.ghost and type(marker.partCut) == 'table' then
     local okC, resC = pcall(S.applyCut, vehicle, marker.partCut, marker)
     log(okC and 'I' or 'E', logTag, 'part cutter (preview): ' .. tostring(resC))
+    -- a cut that didn't happen is said on screen too (the list showed it, the part stayed whole)
+    S.partCutWhy = S.partCutWhy or {
+      ['nothing of the car is beyond the cut'] = 'Pjuvis nepasiekia ne vieno detales tasko - padidink skyle arba pastumk pjuvi.',
+      ['nothing of the car would stay'] = 'Pjuvis nupjautu visa detale - nieko neliktu. Pastumk pjuvi.',
+      ['too few nodes stay at the cut'] = 'Prie pjuvio lieka per mazai detales tasku - pastumk pjuvi.',
+      ['no cut position'] = 'Pjuvio vieta nezinoma - pjauk dar karta.',
+    }
+    local why = okC and S.partCutWhy[tostring(resC)] or (not okC and 'Detales pjovimas nepavyko - atsiusk beamng.log autoriui.')
+    if why then msg(string.format('Detale nenupjauta: %s', why), 8) end
   end
   -- an added part cut in its preview: the points its preview lost go, before anything is mounted
   -- on it (or it on the car)
@@ -15053,6 +16752,12 @@ local function onJbeamLoadingPhase2(loadingProgress, objID, vehicle, unifyJourna
 
   -- merged parts: weld them to the body
   if type(vehicle.nodes) ~= 'table' or type(vehicle.maxIDs) ~= 'table' then return end
+  -- the Weight tab: the car's own parts lighter, before anything is welded on (welds fit the masses)
+  if not marker.ghost then
+    local okO, resO = pcall(S.lightenOwn, vehicle, marker)
+    if not okO then log('E', logTag, 'lightening the vehicle\'s own parts failed: ' .. tostring(resO))
+    elseif resO then log('I', logTag, resO) end
+  end
   local function isExtraName(n) return type(n.name) == 'string' and n.name:find('^upa%d+_') ~= nil end
   -- nodes of a swapped suspension (its tree, imported points, virtual frame) are never "body" for
   -- something else: the rear frame was getting welded to the swapped front suspension
@@ -15125,10 +16830,14 @@ local function onJbeamLoadingPhase2(loadingProgress, objID, vehicle, unifyJourna
         ok, res = pcall(weldEachToNearest, vehicle, isPart, isBody, {strength = -1}, 3, 3.0, nil, visualSet)
       else
         -- with physics: on its own virtual mount, never on the car's nodes directly
-        local okO, overlaps = pcall(S.unblockOverlaps, vehicle, isPart)
+        local okO, overlaps, freed = pcall(S.unblockOverlaps, vehicle, isPart)
         if okO and overlaps > 0 then
           log('I', logTag, string.format('extra part %d (%s): %d collision triangles sit in the car\'s body - they don\'t push it', i, tostring(ex.part), overlaps))
         end
+        if okO and (tonumber(freed) or 0) > 0 then
+          log('I', logTag, string.format('extra part %d (%s): %d of its points sit at the car\'s collision triangles - the car doesn\'t push them', i, tostring(ex.part), freed))
+        end
+        if not okO then log('E', logTag, 'extra part ' .. i .. ': checking overlaps failed: ' .. tostring(overlaps)) end
         -- a hitch (fifth wheel, pintle, tow hitch: nodes with a coupler tag) hangs on its mount
         -- points only, so its plate tilts / slides and its hook moves as on the donor. So does a
         -- front end (its parts where they were bolted to the donor's body): held whole, a crash
@@ -15165,6 +16874,11 @@ local function onJbeamLoadingPhase2(loadingProgress, objID, vehicle, unifyJourna
           if mass > 0 and loose >= 8 then
             msg(string.format('%s niekur neprisitvirtino (per toli nuo masinos remo ir kebulo) - ji nukris. Perkelk ja arciau arba padidink "Maks. tarpas".', tostring(ex.part)), 10)
           end
+          -- the points of its hidden downforce triangles: welded to the car's body (after the part
+          -- got lighter, so the welds fit their masses)
+          local okAe, resAe = pcall(S.weldAeroAnchors, vehicle, i, ex, isPart, isBody)
+          if not okAe then log('E', logTag, 'extra part ' .. i .. ': welding its downforce points failed: ' .. tostring(resAe))
+          elseif resAe then log('I', logTag, resAe) end
         end
       end
       if not ok then
@@ -15317,6 +17031,13 @@ local function onJbeamLoadingPhase2(loadingProgress, objID, vehicle, unifyJourna
   if type(gbSwap) == 'table' then
     local function isPart(n) return n.partOrigin == gearboxAlias end
     local function isBody(n) return not isExtraName(n) and n.partOrigin ~= gearboxAlias end
+    -- 40% lighter, its beams as much softer (S.lightenAdded), before its welds
+    local gbSet = {}
+    for _, n in pairs(vehicle.nodes) do
+      if type(n) == 'table' and type(n.cid) == 'number' and isPart(n) then gbSet[n.cid] = true end
+    end
+    local okL, resL = pcall(S.lightenAdded, vehicle, gbSet, 'gearbox swap')
+    log(okL and 'I' or 'E', logTag, okL and tostring(resL) or ('gearbox swap: lightening failed: ' .. tostring(resL)))
     local ok, res = pcall(addWelds, vehicle, isPart, isBody, gbSwap, 'gearbox ' .. tostring(gbSwap.part))
     if ok then
       log('I', logTag, string.format('gearbox swap %s: %d weld beams', tostring(gbSwap.part), res))
@@ -15370,6 +17091,9 @@ local function onJbeamLoadingPhase2(loadingProgress, objID, vehicle, unifyJourna
             t.triangleType = 'NONCOLLIDABLE'
           end
         end
+        -- 40% lighter, its beams as much softer (S.lightenAdded; before the welds and their stability check)
+        local okF, resF = pcall(S.lightenAdded, vehicle, subtreeSet, 'part swap ' .. kind)
+        log(okF and 'I' or 'E', logTag, okF and tostring(resF) or ('part swap ' .. kind .. ': lightening failed: ' .. tostring(resF)))
         -- a front suspension at the rear steers no more: its steering cylinders (and a steering
         -- box's torsion hydros) take an input nothing sets, so they hold their middle length
         if spec.asRear then
@@ -15782,6 +17506,7 @@ local function onExtensionUnloaded()
   S.removeSpawnHook()
   pcall(S.hoverStop)
   pcall(S.batchStop)
+  pcall(S.gizmoBlockGrab, false)
   for _, e in pairs(entries) do
     local ghost = getVeh(e.id)
     if ghost then S.deleteVeh(ghost) end

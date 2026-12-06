@@ -1,641 +1,725 @@
-PART ATTACHER - any part from any vehicle, on any vehicle (BeamNG.drive 0.40)
-==============================================================================
-Mod author: Kavencki - Giedrius P.        Version: 1.5 beta
-(c) 2026 Kavencki. All rights reserved. Do not re-upload, redistribute or
-publish this mod as your own without the author's permission.
+PART ATTACHER - bet kokia detale ant bet kokios masinos (BeamNG.drive 0.40)
+===========================================================================
+Mod author: Kavencki - Giedrius P.        Versija: 1.6 beta
+English: README_EN.txt
+(c) 2026 Kavencki. Visos teises saugomos. Platinti, perkelti ar skelbti kaip
+savo be autoriaus leidimo draudziama.
 
-+----------------------------------------------------------------------------+
-|  Enjoying Part Attacher? It's free and made in my spare time.              |
-|  Support it with a coffee:  https://buymeacoffee.com/giedrelis             |
-|  Every coffee = more features and faster fixes. Thank you!                 |
-+----------------------------------------------------------------------------+
-For bug reporting and more > https://discord.gg/7fZnw9M8p
-WHAT IT DOES
+
+KALBA / LANGUAGE
+-----------------
+Lango apacioje "Language / Kalba": English (numatyta), Lietuviu, Deutsch,
+Espanol, Italiano, rusu, kinu arba japonu kalba.
+Pasirinkimas issaugomas (settings/partAttacher/settings.json).
+At the bottom of the window: "Language / Kalba" - English (default), Lithuanian,
+German, Spanish, Italian, Russian, Chinese or Japanese.
+Vertimai: lua/ge/extensions/partAttacher/lang*.lua
+"UI dydis" salia - lango raidziu ir mygtuku dydis (x0.80 - x2.00, pritaikoma
+paleidus slankikli; "x1" grazina). Langas visada atsidaro normalaus dydzio.
+Didesnis dydis pirma klausia mazame lange ekrano viduryje: per 15 s spausk
+"PATVIRTINTI SI DYDI", kitaip grizta ankstesnis dydis.
+
+Kaip naudoti
 ------------
-- Put any part (bumpers, fenders, bars, lights...) from any vehicle - official or
-  modded - onto your vehicle. The part becomes a real part of your car's jbeam
-  (not a separate "vehicle"), welded to the body, and it stays after a reset.
-- ENGINE SWAP, GEARBOX SWAP and FRONT / REAR SUSPENSION SWAP from any vehicle.
-- TURBO / SUPERCHARGER and RADIATOR from any vehicle onto your engine.
-- UNIVERSAL DRIVETRAIN: RWD / FWD / AWD with any gearbox, lockable differentials,
-  switchable 2WD / 4WD and low range - all switched while driving.
-- Model-only parts (static mesh, no physics), mirror copies, auto positioning,
-  part size (scale).
-- SAFETY ELECTRONICS on any vehicle: ABS, traction control, stability control,
-  2-step launch control, line lock.
-- FRONT END and WHOLE BODY SWAP: another vehicle's front or whole body on yours.
-- INTERIOR: any vehicle's steering wheel, shifter or seats in yours (the wheel
-  turns itself to your steering column).
-- SEARCH IN ALL VEHICLES: find a part (a diffuser, a seat...) in every vehicle and
-  mod at once.
-- CAR CUTTER: cut your vehicle or only the parts you pick with a plane or a hole
-  (box, ball, tube); the models are cut for real.
-- SECOND ENGINE, engine / gearbox size with power by size, INDESTRUCTIBLE ENGINE,
-  a clutch that never slips and a radiator that never overheats.
-- WEIGHT: what the vehicle weighs and what brings it, and a lighter weight if you
-  want; EXHAUST outlets on / off (e.g. the engine's own after new mufflers).
-- Other mods' errors are caught and the mod is named, so one broken mod can't
-  stop your vehicle from loading.
-- SAVED VEHICLES: save a finished vehicle by name and spawn it again later.
-- REAR WHEEL STEERING (4WS) like the Pessima AWS, and a DIFFERENT WHEEL ON EVERY
-  CORNER, picked in the game's own Parts menu.
-- EV SWAP with the power and the battery you pick, LOWRIDER HYDRAULICS (with
-  sound, hops and a "Maybach dance") and a JATO ROCKET that can run on the
-  throttle like a 1950s jet car.
-- Part pictures: rest the mouse on a part in the list to see its model; parts
-  that would do nothing on a vehicle are left out of the list.
-- Everything is saved with the game's own vehicle save and loads on any map.
-- UI in English, Lithuanian, German, Spanish, Italian, Russian, Chinese and Japanese,
-  with a UI size slider.
+Lango dalys yra korteles (tabs) virsuje: Detale (1 ir 2 dalys), Idiegta (3),
+Pavaros (4), Pakaba (5), Elektronika (6), Pjovimas (7), Kebulas (8), Issaugota (9), Salonas (10), Svoris (11).
+Atsiradus perziurai, jos pozicija
+(2 dalis) rodoma toje pacioje Detale korteleje virsuje - nieko spausti nereikia.
 
+ATSAUKTI / GRAZINTI (Undo / Redo): lango virsuje, po masinos pavadinimu.
+"< Atsaukti" grazina masina, kokia ji buvo pries paskutini mod'o pakeitima
+(prideta ar nuimta detale, swap, pjuvis, svoris, elektronika...), "Grazinti >"
+ta pakeitima padaro vel. Uzvedus pele matosi, kas bus atsaukta ar grazinta.
+Kiekvienai masinai prisimenama iki 30 pakeitimu (kol zaidimas neisjungtas).
+Naujas pakeitimas po atsaukimo isvalo "Grazinti" sarasa. Atsaukus "Perkelti",
+detale grizta i masina, o jos perziura lieka - ja istrink.
 
-INSTALL
--------
-Download file from https://github.com/Kavencki/part-attacher/releases ,  Put the zip into  Documents/BeamNG.drive/mods  (or %LOCALAPPDATA%/BeamNG/
-BeamNG.drive/current/mods) and enable it in the in-game Mod Manager.
+1. Isek i masina, ant kurios nori deti detale.
+2. Spausk  Ctrl + Shift + Y  arba ESC > Mods > Part Attacher > "ATIDARYTI PART
+   ATTACHER" (arba konsoleje:  partAttacher.toggleWindow() ).
+   Klavisa galima pakeisti: Options > Controls > Gameplay > "Part Attacher".
+3. "Modelis" - pasirink masina, IS KURIOS imsi detale (bet kuri masina ar mod'as).
+   Detales suskirstytos aplankais (Front Bumper, Rear Bumper, Hood...). Arba ieskok.
+   Pazymejus "Visose masinose" paieska eina per VISU masinu (ir mod'u) detales:
+   pvz. "diffuser" ar "rear seat" (turi buti visi zodziai), prie kiekvienos parasyta
+   jos masina. Paspaudus detale pasirenkama jos masina ir ji pati. Pirma karta
+   sarasas sudaromas truputi ilgiau (matosi procentai), po to issaugomas ir kita
+   karta atsiranda iskart (is naujo skaitomi tik pasikeite failai).
+   Megstamos detales: desiniu peles mygtuku ant detales sarase ("Prideti prie
+   megstamu") arba tokiu pat mygtuku po sarasu detale idedama i aplanka "Megstamos
+   detales" saraso virsuje - bet kurios masinos ar mod'o detales kartu; paspaudus ten
+   pasirenkama jos masina ir ji pati. Desiniu peles mygtuku ten (ar mygtuku) isimama.
+   Saugoma settings/partAttacher/favorites.json.
+   Palaikyk pele ant detales sarase - mazame lange matysi jos issaugota vaizda
+   ("Detales vaizdas uzvedus pele"). Nauji vaizdai daromi TIK pazymejus "Daryti
+   detaliu vaizdus" (po sarasu; numatyta isjungta, nes fotografavimas strigineja):
+   tada uzkraunamos kelios pasirinktos masinos gamyklines konfiguracijos (kiekviena -
+   trumpas strigtelejimas) ir nufotografuojamos visos ju detales, o detale be vaizdo
+   nufotografuojama uzvedus ant jos pele. Eiga rodoma po sarasu, "Stabdyti" sustabdo.
+   "Istrinti vaizdus" istrina issaugotus. Multiplayer'e rodomi tik jau issaugoti vaizdai.
+   Detales, kurios ant masinos nieko nedarytu (lemputes, ECU nustatymai - be savo tasku,
+   modelio ir irenginiu), sarase nerodomos. Detales be modelio, bet su irenginiais
+   (pvz. sunkvezimio oro kompresorius) pazymetos "[tik duomenys]", uzvedus pele
+   parasoma, ka jos prideda.
+4. "Sukurti detale" - atsiras PERZIUROS detale, kabanti ore virs tavo masinos.
+5. Stumdyk X/Y/Z ir pasukimo slankiklius (tiksli reiksme - laukelyje salia
+   slankiklio, -/+ = mazas zingsnis). "Donoro vieta" - ten, kur detale butu ant savo originalios masinos.
+   Arba pele: "Gizmo (pele)" - Perkelti / Sukti / Dydis uzdeda World Editor'iaus
+   gizmo ant perziuros. Tempk jo rodykles (isilgai masinos: sonas, pirmyn / atgal,
+   aukstis), ziedus (sukti apie detales asis) ar kubelius (dydis pagal asi, vidurinis
+   - viso) kairiuoju peles mygtuku; slankikliai juda kartu. Naujas dydis
+   pritaikomas atleidus pele (perziura persikrauna). Jei gizmo nesimato - pazymek
+   "Paprastas gizmo": jis nupiesia savo (storos linijos virs visko). Kol gizmo
+   rodomas, kairysis peles mygtukas netempia masinu.
+6. "PRITVIRTINTI (idiegti i masina)" - perziuros objektas dingsta, o tavo masina
+   persikrauna SU ta detale savo jbeam'e. Detale tampa tikra masinos dalimi
+   (ne atskira "masina"), privirinama prie artimiausiu tvirtu kebulo tasku sijomis
+   tokio ilgio, koks yra tarpas - todel niekas netraukiama ir nelamdoma.
+   Po R (reset) detale islieka.
+7. "3. Idiegtos detales": "Perkelti" - nuima detale ir vel leidzia ja stumdyti,
+   "Nuimti" - pasalina is masinos.
 
+ENGINE SWAP (variklio keitimas)
+-------------------------------
+1. Isek i masina, kurios varikli nori pakeisti.
+2. "Modelis" - masina, IS KURIOS imsi varikli. Sarase atsidaryk aplanka
+   ">> VARIKLIO SWAP" - ten visi to modelio varikliai su ~kW, max rpm ir kuru.
+   (kW - bazine kreive; turbo / ECU / internals detales prideda daugiau.)
+3. "ENGINE SWAP - perziura" - naujas variklis atsiras toje vietoje, kur yra
+   senasis (variklio centrai sulyginti). Pastumk / pasuk, jei reikia.
+4. "ATLIKTI ENGINE SWAP" - LOGIC SWAP: tavo variklio fizika (blokas, pagalves,
+   jungtys su pavaru deze) lieka gamykline, todel niekas nesulus ir nenuskris.
+   Is donoro perkeliami visi variklio duomenys: galios / sukimo momento kreive,
+   apsukos, inercija, turbo / kompresorius, ECU, internals, garsas (paimti is
+   pilnai uzkrautos perziuros). Donoro variklio modelis pakeicia tavo variklio
+   modeli (galima isjungti). Pavaru deze lieka tavo, kuras - tavo bako.
+   TIUNINGAS: iprastame Parts meniu po varikliu atsiranda DONORO variklio
+   slotai (ECU, internals, intake / turbo, kompresorius, N2O) su savo tikrais
+   pavadinimais, o Engine eiluteje rodomas donoro variklio pavadinimas - rinkis
+   kaip iprastai. Jie ikeliami be fizikos (tik duomenys, garsas ir modelis).
+   Pavaru deze, ismetimas, variklio pagalves ir karteris lieka tavo (jie laiko
+   bloka).
+   Donoro dirzeliu skriemuliai (ir kompresoriaus skriemulys) ateina kartu su
+   modeliu ir sukasi pagal apsukas. Jei perziuroje varikli pasuki ar padidini,
+   jie ateina kaip nejudantys modeliai (pasukti ir padidinti kartu su varikliu).
+   DYDIS: variklio perziuroje yra "Dydis (scale)" / "Dydis atskirai X / Y / Z"
+   kaip detalei - didinamas tik modelis (su skriemuliais ir tiuningo
+   detalemis), fizika lieka tavo variklio. Idiegta korteleje rodomas dydis.
+   "Galia (kW / Nm) pagal dydi" (ijungta, po dydziu): didesnis variklis -
+   didesnis turis, sukimo momentas ir galia keiciasi kartu su variklio turiu
+   (plotis x ilgis x aukstis: x1.30 = x2.20, x0.80 = x0.51; daugiausia x25).
+   Turbo / kompresorius didina kartu, N2O lieka savo galios. Variklio trintis
+   ir variklio stabdymas keiciasi kartu, kad mazas variklis vis tiek veiktu
+   tusciaja eiga. Isjungus - lieka donoro galia, koks bebutu dydis.
+6. ANTRAS VARIKLIS ("PRIDETI KAIP ANTRA VARIKLI" po engine swap mygtuku):
+   tavo variklis lieka, pasirinktas atsiranda salia kaip antras (kaip detale su
+   fizika: pastumk, pakeisk dydi, PRITVIRTINK). Zaidimo pavaros neleidzia
+   dviem varikliams sukti vieno veleno, todel antro variklio sukimo momentas
+   (jo kreive su jo ECU, intake, internals) pridedamas prie tavo variklio - abu
+   sukasi kartu tomis paciomis apsukomis, tad susideda ir Nm, ir kW (kW = Nm x
+   apsukos). Jo trintis, variklio stabdymas ir inercija prisideda irgi.
+   Parts meniu jis rodomas kaip "Second engine N" su savo slotais (ECU,
+   intake, internals, deze...) - keisk kaip iprastai. Jo turbo / kompresorius,
+   N2O ir garsas atskirai neveikia (tavo variklio turbo didina abu), jo deze -
+   tik modelis. "Galia pagal dydi" veikia ir jam. Nereikalingas sub detales
+   (deze...) nuimk perziuros "Kartu su" sarase.
+5. "3. Idiegtos detales": "Perkelti" - grazina sena varikli ir leidzia nauja
+   pastumdyti; "Grazinti originalu" - atsaukia swap'a.
 
-QUICK START
------------
-The window's sections are tabs at its top: Part (sections 1 and 2), Installed
-(3), Drivetrain (4), Suspension (5), Electronics (6), Cut (7), Body (8), Saved (9), Interior (10).
-When a preview appears, its position (section 2) shows on top of the same Part tab - no other tab needed.
+GEARBOX SWAP (pavaru dezes keitimas)
+------------------------------------
+1. "Modelis" - masina, IS KURIOS imsi deze. Aplankas ">> PAVARU DEZES SWAP"
+   (rodomas tipas: manual / automatic / dct / cvt / sequential).
+2. "GEARBOX SWAP - perziura" -> pastumk, jei reikia -> "ATLIKTI GEARBOX SWAP".
+3. "Kartu ijungti universalias pavaras" (rekomenduojama) - kad galia tikrai
+   pasiektu ratus su bet kokia deze.
+4. DYDIS: perziuroje "Dydis (scale)" / "Dydis atskirai X / Y / Z" - deze ir
+   detales po ja (skirstymo deze...) padideja / sumazeja, modelis ir fizika.
+   Idiegta korteleje rodomas dydis.
 
-1. Get into the vehicle you want to modify.
-2. Press  Ctrl + Shift + Y  to open the window (rebind it in Options > Controls >
-   Gameplay > "Part Attacher: open / close window"), or press ESC and pick
-   Mods > Part Attacher > "OPEN PART ATTACHER".
-3. Section 1: pick the "Model" you want a part FROM. Its parts are shown like
-   the game's own Parts menu (slot tree; the default part is marked *), with the
-   swap folders on top. Or type in "Search parts".
-   With "In all cars" ticked the search goes through the parts of ALL cars (mods
-   too): e.g. "diffuser" or "rear seat" (all the words must be in it), each with
-   its car next to it. Clicking a part picks its car and the part. The first time
-   the list takes a while to build (a percentage shows), then it is saved and comes
-   at once the next time (only changed files are read again).
-4. Press the button at the bottom of section 1: a PREVIEW of the part appears.
-5. Section 2: move / rotate it (X / Y / Z, pitch / roll / yaw; type an exact
-   value in the field next to a slider), then press ATTACH. Your vehicle reloads with the
-   part built in.
-6. Section 3 lists everything you added: Move, Remove, Mirror, Restore original,
-   and "With physics" / "Model only" to switch an installed part in place.
-   Section 2 shows the preview's mode (MODEL ONLY or with physics) with a
-   button to switch it - the "Model only" checkbox of section 1 stays ticked
-   until you untick it.
-
-
-SECTION 1 - PICK A PART
+AUTO VIETA IR VEIDRODIS
 -----------------------
-- "Auto position" (on by default): a new part appears where your vehicle's part
-  of the same kind is (bumper on bumper, hood on hood).
-- "Model only (no physics)": the part comes as its model only - no weight, no
-  collisions, never breaks, it just moves with the vehicle. Parts whose model
-  hangs on their own car's body (radiators...) always come like this.
-- "Vehicle paint": paint the part in your vehicle's colours.
-- Part picture: rest the mouse on a part in the list and a small window shows its
-  saved picture ("Part picture on mouse hover"). New pictures are taken ONLY with
-  "Take part pictures" ticked (under the list; off by default, taking them
-  stutters): then a few factory configs of the picked vehicle load one by one
-  (each one a short stutter) and all their parts get a picture, and a part with
-  no picture gets one when the mouse rests on it. The progress shows under the
-  list, "Stop" stops it. "Delete pictures" deletes the saved ones. In multiplayer
-  only the pictures saved before show.
-- Parts that would do nothing on a vehicle (bulbs, ECU tunes - no points, model
-  or devices of their own) are not listed. Parts with devices but no model (e.g.
-  a truck's air compressor) are marked "[data only]"; hovering one says what it adds.
-- "All parts by type" at the bottom: every part, including common ones and
-  other vehicles' parts.
-- Data-only parts (no model and no points of their own, e.g. a truck's "Air
-  Compressor") have no preview: the button puts them straight onto your vehicle.
-  Their devices are connected to your engine (it gets the outputs they need).
-  Section 3 marks them "[data only]"; they can only be removed. A compressor
-  needs an air tank too - add the same vehicle's "Air Tanks", otherwise a
-  message says what is missing.
+- "Auto vieta" (1 dalis, ijungta): nauja detale atsiranda ten, kur stovi tavo
+  masinos tokia pati detale (buferis ant buferio, kapotas ant kapoto) - slotai
+  lyginami be modelio vardo (pickup_bumper_F ~ etk800_bumper_F). 2 dalyje
+  mygtukas "Kaip mano masinos detale" grazina i ta vieta.
+- "Veidrodine kopija" (2 dalis) ir "Veidrodis" (3 dalis): ta pati detale kitoje
+  masinos puseje. Jei donoras turi kitos puses detale (door_FL -> door_FR,
+  mirror_L -> mirror_R), imama ji; jei ne - ta pati, pastatyta veidrodiskai.
+  Atsiranda perziura: pastumdyk, jei reikia, ir PRITVIRTINK.
 
-
-SECTION 2 - POSITION AND MOUNTING
----------------------------------
-- Donor position / On the roof / Like my vehicle's part: quick positions.
-- "Size (scale)": make the part smaller or bigger (x0.1 - x5 on the slider, up
-  to x10 typed in its field). It grows / shrinks around its centre - model and
-  physics both. "Size per axis X / Y / Z" gives width, length and height a
-  factor each (a wider bumper that is not taller). The preview reloads when you
-  let go of a slider or a field; "Real size" goes back to x1. Section 3 shows
-  the size (e.g. x1.50, or x1.20 / 0.90 / 1.00) and Move / Mirror / Copy keep
-  it. The light changes with it: a bigger lamp shines stronger (by
-  its area), further and with a bigger flare. Other props (e.g. a beacon's turning
-  model) keep their own size.
-- "Copy" (section 2 and section 3): one more of the same part as a new preview,
-  at the very same place, turn and size - move it and ATTACH. In section 3 the
-  installed part stays on the car.
-- "Comes with" (section 2, under the preview): the part's sub parts (the parts in
-  its slots) with ticks. Untick one and that part and everything below it stays
-  out of the preview and the vehicle. "None" - only the part itself: e.g. a frame
-  without its body, engine and suspension instead of the whole vehicle. "Update
-  the preview" shows the changes. It works for a subframe swap too (e.g. without
-  its fuel tanks or tow hitch).
-- "Cut this part" (section 2, under the preview): cut part of the preview off
-  with a plane - e.g. spawn an off-roader's whole frame and keep only its front.
-  Position from the front, "Keep the FRONT" / "Keep the REAR", it can be turned;
-  cuts add up (cut the front and the rear - the middle stays). Models across the
-  cut are cut for real. Then move it and ATTACH - only what is left comes onto
-  the vehicle. "Remove" / "Whole part again" bring it back. A moved or copied
-  part keeps its cut. It can be a hole too: "Box", "Round",
-  "Tube" - only what is inside the orange shape is cut out; its place (from the
-  front, the bottom, to the side), size and turn are set with sliders.
-- Exhaust: an attached exhaust really works - smoke, afterfire pops and the
-  exhaust sound come out of its tips like out of your car's own, for any number
-  of them (two or three different exhausts at once too). The load log says
-  "exhaust on mainEngine".
-- Livery: your car's livery only goes on its own parts - another car's parts and
-  a front end swap have their own meshes, so they can take one of the donor's
-  own liveries instead: "Livery (donor)" in section 2 (preview) and section 8
-  (front end), and a "Livery" button by an installed part in section 3 (the car
-  reloads). Shown only when the donor has liveries. The load log says
-  "livery ... on N meshes".
-- "No logic" (by an installed part in section 3): only the part's physics,
-  model and couplers stay. Its controllers, powertrain devices, energy storage
-  and click buttons stay out of your vehicle - e.g. a tow bar from a vehicle
-  that hands its throttle to the coupled one (Trackmaster) no longer takes over
-  your truck's throttle. It still couples with the L key. "With logic" brings
-  it back; the part is marked "[no logic]". The load log says "no logic - left
-  out ..." and names what was left out.
-- Gauges: needles hang on three points each; points a gauge part takes from its
-  own car's dashboard or body come along, where they were on that car (the load
-  log says "prop nodes of its car brought along"). A gauge cluster on its own
-  (bluebuck_gauges, bolide_gauges...: it has no points of its own, so it comes
-  as "model only") keeps its needles and its gauge screen too; a digital screen
-  (the Vivace Race Gauges' digidash) runs with its own software and already
-  shows in the preview (it was "no texture").
-- Moving parts of an added part (props: radiator fans, needles, levers) sit and
-  move with the part wherever you put it (the game drew them where the part is
-  on its own car). The load log says "props of added parts: N placed". Screen gauges (ETK, Lansdale,
-  Bastion...) of an added dashboard get a name of their own, so they and your
-  car's own both work, and their data modules (rpm, fuel...) are found again -
-  also on a whole body or front end swap.
-- Tow hitches from trailers or trucks that take their inputs from the vehicle
-  coupled to them (e.g. B-Series' front tow hitch: "importInputs" - throttle,
-  brake, parking brake - and "importElectrics" - lights, signals) lose those on
-  your car, always: whatever you hook on never drives it. The load log says
-  "coupler input / electrics imports left out".
-- Snorkel: an attached snorkel (or any part with air intake points) really
-  works - your engine takes its air through it too and floods only when the
-  snorkel's top goes under water as well (also as "Model only"). The load log
-  says "the engine takes its air through it too".
-- "Mirror copy": the same part on the other side. If the donor has the
-  other-side part (door_FL -> door_FR, mirror_L -> mirror_R) that one is used.
-- Virtual mount (parts with physics): the part is never welded to your car's
-  nodes directly. 8 light frame points around it hold every node of the part,
-  and only those points are welded to the car's structure (chassis / frame /
-  body, spread out, sized to the node masses). The part keeps its own weight,
-  beams and collisions - a bull bar works as a bull bar. Its links to the
-  donor car's body (frame, bumper) are left out, so they can't grab your car.
-- A part far from the car's own body (a fifth wheel on the frame of a swapped
-  semi axle) also hangs on the swapped suspension's frame (its virtual frame,
-  the donor frame it brought) and on parts you added before with physics - the
-  car's body always comes first when it is in reach. Never on the moving parts
-  of a suspension (axles, arms, wheels). If a part reaches nothing at all, a
-  message says it will fall.
-- Weld points (welds per frame point = weld points / 3), Max gap (the frame
-  reaches 3x as far, at least 1 m), Strength / Unbreakable, No collisions.
-  Strength is per weld beam: it breaks at that force and starts to bend at
-  half of it. Default 40000 N (BeamNG mounts its own bumpers with 28000 N).
-- "Crash protection for the first 2.5 s": after a spawn / reset nothing bends
-  or breaks for 2.5 s while new parts settle, then normal damage returns.
-
-
-HITCHES (fifth wheel, pintle, tow hitch)
-----------------------------------------
-- An attached hitch works like on its own vehicle: the semi's "Fifth Wheel"
-  (us_semi) takes a semi trailer when you back under it, a "Pintle Hitch" and
-  other hitches couple with the game's coupler key (L). Unhitch with the fifth
-  wheel's handle or the radial menu.
-- A hitch hangs on its virtual mount at its own mount points only (its rails,
-  its frame points), so the fifth wheel plate tilts and slides like on the donor.
-  last_load.log says "hitch fifthwheel_v2, held at its N mount points".
-- A hitch only works with physics: a "Model only" part has no coupler point.
-- A heavy trailer pulls through the hitch's welds: if it tears off, raise
-  "Strength" in section 2 or tick "Unbreakable".
-
-ENGINE SWAP  (folder ">> ENGINE SWAP")
------------
-A LOGIC swap: your engine's physics (block, mounts) stay, so nothing breaks or
-flies off. The donor's power and torque curves, revs, inertia, sound and (if you
-want) its model come over. The donor's tuning slots (ECU, internals, intake /
-turbo, N2O) appear in the normal Parts menu under the engine, with their own
-names, and the Engine row shows the donor engine's name. Your gearbox, exhaust,
-engine mounts and oil pan stay yours (they hold the block); extra engine outputs
-(air compressor, PTO on trucks) keep working.
-- The donor's belt pulleys (and a supercharger's pulley) come with its model and
-  spin with the revs. If you turn or resize the engine in the preview, they come
-  as fixed models (turned and sized with the engine, but not spinning).
-- SIZE: the engine preview has "Size (scale)" / "Size per axis X / Y / Z" like a
-  part - only the model grows or shrinks (with its pulleys and tuning parts),
-  the physics stay your engine's. The Installed tab shows the size.
-- "Power (kW / Nm) by size" (on by default, under the size): a bigger engine has
-  a bigger displacement - torque and power change with the engine's volume
-  (width x length x height: x1.30 all round = x2.20, x0.80 = x0.51; at most x25).
-  A turbo / supercharger boosts along with it, N2O keeps its own power. Engine
-  friction and engine braking change with it too, so a small engine still idles.
-  Off: the donor's power stays whatever the size.
-
-
-SECOND ENGINE  (folder ">> ENGINE SWAP", "ADD AS A SECOND ENGINE")
+DYDIS (scale)
 -------------
-Your engine stays, the picked engine comes next to it as a second one (like a
-part with physics: place it, size it, ATTACH). The game's drivetrain can't let
-two engines turn one shaft, so the second engine's torque - its own curve with
-its ECU, intake and internals - is added to your engine's: both turn together
-at the same rpm, so torque AND power add up (kW = torque x rpm). Its friction,
-engine braking and inertia join too. Its pulleys spin with the revs.
-- The Parts menu shows it as "Second engine N" with its own slots (ECU, intake,
-  internals, gearbox...) - change them like any part.
-- Its own turbo / supercharger, nitrous and sound don't work on their own (your
-  engine's turbo / supercharger boosts both). Its gearbox is only a model.
-- "Power (kW / Nm) by size" works for it too when you resize it.
-- Untick sub parts you don't want (its gearbox...) in the preview's "Comes with".
+- 2 dalyje "Dydis (scale)": detale sumazinama arba padidinama (slankikliu x0.1 -
+  x5, laukelyje iki x10). Didinama / mazinama apie savo centra - ir modelis, ir
+  fizika. "Dydis atskirai X / Y / Z" - plotis, ilgis ir aukstis atskirai (pvz.
+  platesnis buferis, bet ne aukstesnis). Atleidus slankikli ar laukeli perziura
+  persikrauna; "Tikras dydis" grazina x1. 3 dalyje rodomas dydis (pvz. x1.50
+  arba x1.20 / 0.90 / 1.00), Perkelti / Veidrodis / Kopija ji islaiko. Zibintu
+  sviesa keiciasi kartu: didesnis zibintas sviecia stipriau (pagal plota), toliau ir
+  su didesniu blyksniu. Kiti "props" (pvz. besisukantis svyturelio modelis) lieka
+  savo dydzio.
+- "Kopija" (2 ir 3 dalyje): dar viena tokia pati detale kaip nauja perziura toje
+  pacioje vietoje, tos pacios padeties ir dydzio - pastumdyk ir PRITVIRTINK. 3
+  dalyje idiegta detale lieka ant masinos.
+- "Kartu su" (2 dalis, po perziura): detales sub-detales (jos slot'u detales) su
+  varnelemis. Nuimta varnele - ta detale ir viskas po ja neatvaziuoja nei
+  perziuroje, nei masinoje. "Jokiu" - tik pati detale: pvz. remas (frame) be
+  kebulo, variklio ir pakabos, o ne visa masina. "Atnaujinti perziura" parodo
+  pakeitimus. Veikia ir subframe swap'ui (pvz. be baku ar kablio).
+- "Pjauti sia detale" (2 dalis, po perziura): nupjauk perziuros dali plokstuma -
+  pvz. atspawnink visa visureigio rema ir palik tik jo prieki. Vieta nuo priekio,
+  "Palikti PRIEKI" / "Palikti GALA", galima pasukti; pjuviai susideda (nupjauk ir
+  prieki, ir gala - lieka vidurys). Per pjuvi einantys modeliai perpjaunami
+  tikrai. Tada stumdyk ir PRITVIRTINK - i masina ateina tik likusi dalis.
+  "Nuimti" / "Atkurti visa detale" grazina. Perkelta / nukopijuota detale pjuvi
+  islaiko. Galima ir skyle: "Kvadratas", "Apvalus", "Vamzdis" -
+  isplaunama tik tai, kas oranzines formos viduje; vieta (nuo priekio, apacios, i
+  sona), dydis ir pasukimas nustatomi slankikliais.
 
+DUSLINTUVAS (exhaust)
+---------------------
+- Pritvirtintas duslintuvas veikia tikrai: dumai, sprogimai (afterfire) ir
+  duslintuvo garsas eina is jo galu kaip is tavo masinos savo - kiek ju bebutu
+  (ir 2-3 skirtingi vienu metu). last_load.log rasoma "exhaust on mainEngine".
 
-GEARBOX SWAP  (folder ">> GEARBOX SWAP")
-------------
-Any gearbox (manual / automatic / DCT / CVT / sequential). Tick "Also enable the
-universal drivetrain" so the power reaches the wheels with any gearbox.
-- SIZE: the gearbox preview has "Size (scale)" / "Size per axis X / Y / Z" - the
-  gearbox and the parts below it (transfer case...) grow or shrink, model and
-  physics. The Installed tab shows the size.
+LIVERY (kitos masinos detalems)
+-------------------------------
+- Tavo masinos livery uzsideda tik ant jos pacios detaliu: kitos masinos detales
+  ir priekio swapas jos neturi (ju modeliai savi). Todel 2 dalyje (perziurai) ir
+  8 dalyje (priekiui) yra "Livery (donoro)" - donoro masinos savo livery, o 3
+  dalyje prie idiegtos detales mygtukas "Livery" (masina persikrauna). Rodoma
+  tik jei donoras turi liveriu. last_load.log rasoma "livery ... on N meshes".
 
+SNORKELIS
+---------
+- Pritvirtintas snorkelis (ar bet kuri detale su oro paemimo taskais) veikia
+  tikrai: variklis ima ora ir per ji, todel uzlieja tik tada, kai po vandeniu
+  atsiduria ir snorkelio virsus (veikia ir kaip "Tik modelis"). last_load.log
+  rasoma "the engine takes its air through it too".
 
-TURBO / SUPERCHARGER  (folder ">> TURBO / SUPERCHARGER (logic)")
---------------------
-Pick any vehicle's turbo or supercharger: its data (boost curve, wastegate,
-inertia) and sounds (spool, BOV, whine) go onto your engine - also a swapped one.
-Its settings (e.g. Wastegate Pressure) appear in the normal Tuning menu.
-
-
-RADIATOR  (folder ">> RADIATOR (cooling, logic)")
---------
-Your radiator stays; your engine gets the donor's cooling data (area,
-effectiveness, coolant volume, fan, thermostat). Only for engines with
-temperature simulation.
-
-
-SUSPENSION
-----------
-- SUSPENSION SWAP (the orange button): the real donor suspension with its wheels,
-  hubs, dampers, brakes and steering. It hangs on its own invisible virtual
-  frame that is welded to your body, so a foreign axle can't tear the body
-  apart. Live axles, links and coilovers are supported. Older swaps get a FIX
-  button in section 3. If the new suspension's shafts can't find your drivetrain,
-  the universal drivetrain switches on by itself.
-- LOGIC (safer, never breaks): the button below it, "LOGIC: take over only the
-  character" - the donor's spring, damper and sway bar rates go onto your own
-  suspension. Section 5 adjusts front / rear separately: ride height
-  (-20..+60 cm), springs x, dampers x, sway bar x.
-- SECOND REAR AXLE (6 wheels): in the rear suspension folder press "ADD AS A
-  SECOND REAR AXLE". Your rear suspension stays; the new axle comes behind it on
-  its own virtual frame (move Y in section 2), with its own wheel names. Both rear
-  axles are driven by the universal drivetrain (an inter-axle differential
-  between them; lock it with the Rear locker).
-- MORE AXLES: after the second rear axle the same button adds a third, fourth
-  and fifth one (up to 5 rear axles, each 1.3 m further back). In the front
-  suspension folder - "ADD AS A SECOND FRONT AXLE" (e.g. an 8x4 truck): it steers
-  with its own steering cylinders and is driven only with FWD or AWD. An axle far
-  behind the vehicle's body can also hang on an added part with physics (a long
-  frame, say) or on another added axle's frame. "Restore original" (section 3)
-  takes each one off.
-- FRONT AS REAR: in the front suspension folder, "USE AS THE REAR SUSPENSION" -
-  e.g. an off-roader's independent suspension (pickup_desert_suspension_IFS)
-  instead of the solid rear axle. Its wheels become the rear ones (RL / RR) and
-  are driven like them, its steering cylinders are locked straight; the
-  universal drivetrain switches on. In the same folder, "ADD AS THE NEXT REAR
-  AXLE (..., front used as rear)" adds it as a second, third... rear axle (up
-  to 5).
-- SUSPENSION SIZE: a suspension preview has "Size (scale)" (or "Size per axis
-  X / Y / Z") - the suspension (arms, shocks, hubs) grows / shrinks, while the
-  wheels and brakes keep their size and only move along with the hubs. E.g. X
-  only - a wider track, Z only - a taller suspension (monster truck). The
-  Installed list shows the suspension's size (e.g. x1.30); "Move" keeps it.
-- SUBFRAME SWAP: the ">> FRONT SUBFRAME" / ">> REAR SUBFRAME" folders - the whole
-  donor subframe with everything on it (suspension, hubs, wheels) in place of
-  your subframe, with all its logic. The donor engine (of a mid-engined car)
-  stays out - your own engine drives the new wheels through the universal
-  drivetrain (tick it in the "Comes with" list and it comes as a part only, it
-  does not run). If you took your subframe off in the Parts menu, put it back
-  first. A suspension from another vehicle can still be swapped into that
-  subframe afterwards (suspension folder) - it hangs on the new subframe.
-  Removing the subframe swap takes that suspension with it. (Don't add a
-  subframe as a separate part - its wheels fly off.)
-
-
-SECTION 4 - UNIVERSAL DRIVETRAIN
---------------------------------
-Everything after the gearbox (driveshaft, transfer case, differentials, half
-shafts) is rebuilt from the real wheel positions:
-- Driven wheels: RWD / FWD / AWD (center differential + front share).
-- Differential type: open / lsd / viscous / locked; final drive.
-- Lockable (locker): Front / Rear / Center (both axles together). A lockable
-  diff has two modes: the chosen type and "locked" (both sides turn alike).
-- Switchable 2WD / 4WD (part-time, AWD): a transfer case - 2WD (rear) or 4WD
-  (front and rear locked 50 / 50). Starts in 2WD.
-- Low range: High (1:1) or Low (ratio 1.5 - 4.5, default 2.72).
-- "Switch while driving": 2WD / 4WD, High / Low, Front / Rear / Center,
-  LOCK EVERYTHING / UNLOCK EVERYTHING. The game's "Toggle differential mode"
-  key and its powertrain UI buttons work too.
-- Works with 3-axle trucks (tandem) and dually wheels. Physics only - no
-  driveshaft model is drawn.
-
-
-SECTION 7 - CAR CUTTER (experimental)
--------------------------------------
-Cut part of your vehicle off at a plane across it:
-- "Cut position from the front (m)": where the plane is (an orange plane on the
-  vehicle shows it, the red arrow points at the side that comes off).
-- "Keep the FRONT" / "Keep the REAR", then CUT. The vehicle reloads.
-- What is beyond the plane comes off: its beams, collisions, wheels and the
-  parts that lie fully beyond it. A wheel goes or stays whole, by its hub.
-- Models that cross the cut (the body shell, the interior) are cut for real:
-  the mod reads the car's model file, removes what is beyond the plane and saves
-  the cut models in BeamNG.drive/current/settings/partAttacher/cutmeshes/
-  <model>/<cut>/ in your user folder (the first cut at a spot takes a second or two). The cut
-  is open - you see inside the shell, like a real cut car. A model from a shared
-  folder that can't be cut stays whole, or goes if most of it is beyond the plane.
-  Those files can be deleted any time; the next cut makes them again.
-- The wheels that stay are driven by the universal drivetrain (section 4).
-- "What to cut": "Whole vehicle" (as before) or "Only picked parts" - tick parts
-  in the list (e.g. only the bumper or only a door; "Filter" finds them by name)
-  and the cut takes only those. Everything else stays whole, even beyond the
-  cut. Cuts add up, each with its own parts (the list shows "(only N parts)",
-  the mouse on it shows which).
-- Parts you added and swapped suspensions are not cut: add another vehicle's
-  suspension or parts at the cut to finish it. "Restore the whole vehicle"
-  undoes the cut.
-- HOLES: instead of "Plane", pick "Box", "Round" (a ball) or "Tube" (a solid
-  cylinder): everything inside the shape is cut out, the rest of the vehicle
-  stays (a round hole in a door, a box out of the roof, a tube through the
-  whole body). Place it with "Position from the front / from the bottom / to
-  the side", size it with "Width / Length / Height" (box) or "Diameter" (and
-  "Tube length" and its direction: across, lengthwise or upright). The orange
-  outline on the vehicle shows it. A wheel goes if its centre is inside. The
-  models are cut along the shape (a round hole stays round), also a panel whose
-  points are all outside a small hole.
-- Turning: "Turn about the vertical", "Tilt forward / back" and "Lean to the side"
-  (degrees) turn a box or a tube about its centre; a plane turns about the
-  vehicle's middle at the cut (two turns: an angled cut). A ball needs none.
-- Passengers (the game's occupants) and loads cut in two are taken out of the
-  game's cargo system where they are cut: it set their springs and weights again
-  half a second after the spawn and blew the car up.
-- Models are looked for in the car's own folder and in the shared ones the game
-  loaded for it (an ETK's body is in vehicles/common/etk).
-- Cuts add up: every CUT adds one more (a plane and holes, any number of them:
-  two planes keep only the middle). The list under it shows them; "Remove" takes
-  one off, "Restore the whole vehicle" all of them. The models are cut by all of
-  them together.
-- A hole through a suspension mount (a shock tower): the wheel's torque points
-  that were there move to the nearest kept body point, so the brakes and the
-  drive still push on the car (they pushed on a cut-off point and blew it up).
-  The suspension's own spring and shock there are cut off with it - that corner
-  sinks.
-- The load log says "car cutter: N nodes of the car beyond y ..." or "... inside
-  the hole box / sphere / cyl ...".
-
-SECTION 8 - FRONT END / BODY SWAP (tab "Body")
-----------------------------------------------
-"Front end only" puts the whole front of another vehicle on yours:
-- Pick the donor in "Vehicle (donor)". Its front end parts are listed from its
-  default parts (front bumper, bumper support, fenders, hood, headlights, grille,
-  fog lights, front fascia, radiator support...) - untick what you don't want.
-- "SPAWN FRONT END": all of them appear as ONE preview, each where it sits on
-  its own car, with its own lights and sub parts. It starts centred on your car,
-  its front at your car's front and, with "Auto size", as wide as your car's
-  front. Move it and set its size in the Part tab, then ATTACH.
-- It is installed as one part on one virtual mount. "Take my vehicle's own front
-  parts off" (on by default) empties your bumper, fender, hood, headlight and
-  grille slots, like the Parts menu; removing the front end in the Installed tab
-  puts them back. "Move" turns it back into a preview.
-- It takes damage like on its own car: the mount holds only the points where
-  its parts were bolted to the donor's body, so the bumper, fenders and hood
-  bend and break in a crash. "Strength" in section 2 sets how hard it holds on.
-
-"Whole body (body swap)" puts another vehicle's whole body on your running gear:
-- Its body parts are listed (shell, doors, hood, trunk, bumpers, fenders, lights,
-  glass, interior...) - without its wheels, suspension, engine, gearbox, frame
-  and fuel tank, which stay out of it.
-- Under each body part its own parts are listed (doors, hood, trunk, bumpers,
-  lights, glass, interior...): untick any you don't want, it is left out.
-- "SPAWN BODY": one preview, centred on your car's body and, with "Auto size",
-  as long and as wide as it (width and length sized separately). Move it and
-  set its size in the Part tab, then ATTACH.
-- "Hide my vehicle's own body" (on by default): your body and its panels stay
-  only as the frame under the new one - invisible and not colliding; your
-  wheels, suspension, engine and steering wheel still show and work.
-- The new body hangs on your car at the points where the donor's suspension,
-  engine and frame held it, so it bends and breaks like on its own car. Its
-  lights work with your car's lights. Removing it in the Installed tab shows
-  your own body again.
-
-SECTION 9 - SAVED VEHICLES (tab "Saved")
-----------------------------------------
-Type a name and press "SAVE THIS VEHICLE": the whole vehicle with everything
-you added (parts, swaps, drivetrain, electronics, paint) is saved in
-settings/partAttacher/cars/<name>.json. The list below it: "Spawn" replaces
-the vehicle you are in with that saved one (on any map), "Delete" (press twice)
-removes it.
-
-SECTION 10 - INTERIOR (tab "Interior")
+TIK MODELIS (be fizikos, "static mesh")
 --------------------------------------
-Any steering wheel, shifter or seat from any vehicle in yours.
-1. In the Interior tab pick your steering wheel, shifter or a seat.
-2. The list below it has the parts of that kind from ALL vehicles (mods too), each
-   with its vehicle. "Filter": type a vehicle or part name (e.g. "etk" or "sport").
-   Click a part and the vehicle reloads with it. No need to pick a vehicle in
-   section 1. The first time the list takes a while to build (a percentage shows),
-   then it is saved.
-Your part stays - its points, its place, its logic (the wheel turns with the
-steering, the lever moves with the gears, you sit where you sat) - it just wears the
-donor's models, moved to where yours was. A donor steering wheel is turned to your
-steering column by itself (a truck's flat wheel in a car stands like your own wheel).
-If it sits a bit off, pick it again: "Adjust X / Y / Z" moves it, "Pitch (X)",
-"Roll (Y)", "Yaw (Z)" turn it (degrees, about its spot), then "Apply position".
-"Put my own back" undoes it.
+- Varnele "Tik modelis (be fizikos)" 1 dalyje: detale atsiras tik kaip modelis -
+  nesveria, nesimusa, nelusta, tik juda kartu su masina. Stumdyk kaip iprasta
+  (X/Y/Z, pasukimas) ir spausk PRITVIRTINTI.
+- Detales, kuriu modelis kabo ant savo masinos kebulo (radiatorius ir pan.),
+  taip rodomos automatiskai - kitaip ju perziura butu nematoma.
+- 3 dalyje tokia detale pazymeta "[tik modelis]". Mygtukas "Su fizika" ja
+  toje pacioje vietoje pavercia detale su fizika (virtualus tvirtinimas),
+  "Tik modelis" - atvirksciai.
+- 2 dalyje rodomas perziuros rezimas (TIK MODELIS / su fizika) ir mygtukas jam
+  pakeisti. Varnele "Tik modelis" 1 dalyje lieka pazymeta, kol jos nenuimi.
+- "Be logikos" (prie idiegtos detales 3 dalyje): lieka tik detales fizika,
+  modelis ir kabliukai. Jos valdikliai, pavaru irenginiai, energijos saugyklos ir
+  mygtukai nekeliauja i masina - pvz. tempimo strypas is masinos, kuri gaza
+  perduoda prikabintai (Trackmaster), nebeperima tavo vilkiko gazo. Kabinasi L
+  klavisu kaip ir anksciau. "Su logika" grazina; detale pazymeta "[be logikos]".
+  last_load.log rasoma "no logic - left out ..." ir kas buvo palikta.
+- Prietaisai: rodykles kabo ant triju tasku; tasku, kuriuos prietaisu detale ima
+  is savo masinos panelio ar kebulo, atkeliauja kartu - ten, kur jie buvo toje
+  masinoje (last_load.log: "prop nodes of its car brought along"). Atskiras
+  prietaisu skydelis (bluebuck_gauges, bolide_gauges...: jis neturi savo tasku,
+  tad atsiranda kaip "tik modelis") pasilieka rodykles ir prietaisu ekrana, o
+  skaitmeninis ekranas (Vivace Race Gauges digidash) veikia su savo programa ir
+  rodomas jau perziuroje (anksciau - "no texture").
+- Judancios prideto detales dalys (props: radiatoriaus ventiliatoriai, rodykles,
+  svirtys) yra ir juda kartu su detale, kad ir kur ja padetum (zaidimas jas
+  piesdavo ten, kur detale yra savo masinoje). last_load.log: "props of added
+  parts: N placed". Ekraniniai
+  prietaisai (ETK, Lansdale, Bastion...) prideto panelio gauna savo varda, tad
+  veikia ir jie, ir tavo masinos savieji, o ju duomenu moduliai (apsukos,
+  kuras...) vel randami - ir kebulo ar priekio swap.
+- Kabliai is priekabu ar sunkvezimiu, kurie ima valdyma is prie ju prikabintos
+  masinos (pvz. B-Series priekinis tempimo kablys: "importInputs" - gazas,
+  stabdziai, rankinis - ir "importElectrics" - sviesos, posukiai), ant tavo
+  masinos ju visada netenka: kas bebutu prikabinta, tavo masinos nevaldo.
+  last_load.log rasoma "coupler input / electrics imports left out".
 
-SAVING YOUR VEHICLE
--------------------
-The game's own save works too (Vehicle Config > Save): everything the mod did -
-parts, swaps, drivetrain, tuning, safety electronics, paint - is saved with the
-vehicle, and it loads on any map. Part Attacher must be enabled when you load
-such a vehicle.
+KABLIAI (fifth wheel, pintle, tow hitch)
+---------------------------------------
+- Pritvirtintas kablys veikia kaip ant savo masinos: sunkvezimio balnas
+  ("Fifth Wheel", us_semi) prikabina puspriekabe, kai po ja privaziuoji atbulas,
+  "Pintle Hitch" ir kiti kabliai jungiasi zaidimo kablio mygtuku (L).
+  Atkabinti - balno rankena arba radialinis meniu.
+- Kablys laikosi ant virtualaus tvirtinimo tik savo tvirtinimo taskuose (bego,
+  remo vietose), todel balno plokste pasvyra ir slankioja, kaip ant donoro.
+  last_load.log rasoma "hitch fifthwheel_v2, held at its N mount points".
+- Kablys veikia tik su fizika: "Tik modelis" detale kablio tasko neturi.
+- Gooseneck kabliai (Bolide, MD serija) turi tik 2 savo taskus, o ju modelis
+  kabo ant savo masinos remo / platformos tasku. Tokiai detalei modas atsinesa
+  kelis tuos taskus (lengvus, nesimusancius), kad modelis matytusi.
+- Sunki priekaba tempia per kablio suvirinimus: jei atplysta, pakelk
+  "Stiprumas" 2 dalyje arba pazymek "Nesulauzoma".
 
+AERODINAMIKA (sparnai, spoileriai, lupos, spliteriai, difuzoriai)
+-----------------------------------------------------------------
+- Pritvirtintos detales prispaudimas ir pasipriesinimas veikia kaip ant jos
+  masinos: jos aerodinamikos trikampiai lieka.
+- Daug BeamNG detaliu dali (kartais visa) prispaudimo turi paslepta ant savo
+  masinos kebulo tasku (Scintilla bigwing - ant galinio remo ir priekinio
+  buferio, Pessima / Wendover / Midsize bigsplitter, ETKI small spoiler,
+  lupos, difuzoriai). Modas tuos taskus atsinesa (po 1 kg, nesimusancius) ir
+  privirina prie tavo masinos kebulo toje vietoje - prispaudimas eina i masina
+  ten, kur ejo ant donoro.
+- Taskas, kuris yra toliau nei 1.2 m nuo tavo masinos kebulo (pvz. sparno
+  priekinis balansas uz trumpos masinos nosies), prispaudimo neduoda.
+  last_load.log rasoma "downforce points welded to the car".
+- "Tik modelis" detale aerodinamikos neturi.
 
-ROCKET (JATO)
--------------
-The "Rocket (JATO)" button in section 1 brings the pickup's JATO rocket as a preview:
-place it, make it bigger or smaller with "Size" (a bigger rocket pushes harder - by its
-nozzle area - and burns longer) and ATTACH it. Fire: hold Alt+J (rebind it in Options >
-Controls) or "JATO" in the Powertrain menu. Its fuel lasts a few seconds; R (reset)
-refills it.
-Jet car (section 4, at the bottom - "Jet car (rocket on W)"): the rocket runs on the
-throttle like the 1950s jet cars - the harder you press W, the harder it pushes (in a
-forward gear or neutral, not in reverse), together with the engine. Set its fuel in
-seconds at full thrust (5 - 600) and press "TURN ON / UPDATE". Alt+J still fires it at
-full; R refills it.
+TIK DUOMENYS (be modelio)
+-------------------------
+- Detales be savo modelio ir tasku, kurios turi tik duomenis (pvz. sunkvezimio
+  oro kompresorius - "Air Compressor"), perziuros neturi: paspaudus mygtuka jos
+  iskart idiegiamos i masina. Ju irenginiai prijungiami prie tavo variklio
+  (variklis gauna reikiamus isejimus). 3 dalyje pazymetos "[tik duomenys]",
+  jas galima tik nuimti.
+- Kompresoriui reikia oro bako: pridek ir tos pacios masinos "Air Tanks",
+  kitaip ekrane parasoma, ko truksta.
 
-LOWRIDER HYDRAULICS (section 5, at the bottom)
-----------------------------------------------
-Every wheel gets a hydraulic cylinder beside its spring. Set the travel (cm), the speed
-and the stiffness and press "TURN ON / UPDATE". While driving: Alt + Numpad 8/2 - front
-up / down, 9/3 - rear, 4/6 - lean left / right, 5/0 - the whole vehicle, Alt + Space -
-hop (all cylinders out while held), Alt + Numpad 7 or "Maybach dance (5 s)" - the car
-bounces for 5 seconds like an active suspension's "free driving" mode, level, in a
-smooth wave about once a second (press again to stop). Every corner gets the same travel and the same
-speed (the shortest cylinder sets them), so the car goes up and down level. Rebind the keys in Options >
-Controls. "Reset the height" and R (reset) bring it back to the middle.
-Down, a cylinder goes at most half its own length (a short one, like the Sunburst's front,
-less than the travel set). It has a relief valve: it never pushes or pulls harder than
-about 2.4 times its corner's weight, so at the end of the travel (the wheel on its bump
-stop, the body on the ground) it gives way instead of throwing the car back up.
-It sounds like the game's own lowrider hydraulics (Bluebuck, Grand Marshal): the pump
-whines while the car goes up, the release valve hisses while it comes down - from the
-trunk.
+TURBO / KOMPRESORIUS (logic)
+----------------------------
+- Aplankas ">> TURBO / KOMPRESORIUS (logic)": bet kurios masinos turbinos ir
+  kompresoriai (pasirink modeli 1 dalyje, pvz. bastion, etk, pickup...).
+- "PRITAIKYTI TURBO / KOMPRESORIU": tavo varikliui perkeliami jo duomenys
+  (slegis, wastegate, inercija, kreive) ir garsas (svilpimas, BOV, whine).
+  Imama ir is jo pod-detaliu (twin turbo ijungiamas kolektoriuje).
+- Donoro nustatymai (pvz. Wastegate Pressure) atsiranda iprastame Tuning meniu.
+- Veikia ir ant swap'into variklio. Atsaukti: 3 dalyje "Grazinti originalu".
 
-EV SWAP - ELECTRIC MOTOR (section 4, at the bottom)
---------------------------------------------------
-The combustion engine becomes the game's own electric motor. Pick the power (kW) and
-the battery (kWh) and press "MAKE IT ELECTRIC". Full torque up to 35 % of the top
-revs, then constant power up to the revs the old engine had. The clutch and the
-gearbox stay, a battery takes the fuel tanks' place. What else ran off the engine
-(a truck's air compressor, a hydraulic pump) gets a small electric motor of its own on
-the same battery; N2O, anti-lag and the engine brake come off. "Bring the combustion engine
-back" undoes it all.
-
-INDESTRUCTIBLE ENGINE, CLUTCH, RADIATOR (section 4, at the bottom)
-------------------------------------------------------------------
-Tick any of them and press APPLY (the vehicle reloads); untick and APPLY to undo.
-- "Engine never breaks": not from over-revving, too much torque, water (hydrolock),
-  overheating (head gasket, piston rings, bearings, a melted block), lack of oil or a
-  crash. Its block no longer bends or breaks. It still stops without fuel or with the
-  ignition off. Works for an electric motor (EV swap) too.
-- "Clutch never slips or burns": the clutch holds three times the torque the strongest
-  engine can give (power by size, a second engine and boost included) and never heats
-  up, wears or breaks; the clutch pedal still disengages it. A DCT's clutches too. An
-  automatic's torque converter slips as usual - that is how an automatic pulls away.
-- "Extreme radiator - never overheats": coolant, oil, block and cylinders never get
-  hotter than a healthy warm engine (95 C coolant), whatever the load, a damaged
-  radiator or lost coolant.
-
-WEIGHT (section 3, at the bottom)
---------------------------------
-"Total" - what the vehicle weighs (without fuel and cargo), in kg and lbs, and what
-brings it: your vehicle's own parts (opens, the heaviest first; a hidden own body
-weighs too), each added part, each swap (with its wheels, hubs, brakes and the
-donor's frame points - another vehicle's suspension can weigh a few hundred kg),
-the mod's helper points, and how much mass the stability fix added.
-"Weight wanted (kg)": every point (not the wheels) gets lighter by the same share,
-but never below what stable physics needs - so the lightest weight is limited
-(shown next to it). APPLY - the vehicle reloads lighter; "Back to the real weight"
-undoes it. If it still goes unstable, the change is undone and the window says that
-weight was too light - pick more.
-
-EXHAUST - SMOKE AND SOUND (section 4, at the bottom)
----------------------------------------------------
-Quickest: untick "Original engine's smoke" and press APPLY - your vehicle's own
-engine exhaust lets out no smoke or sound any more, the added mufflers keep theirs.
-In detail ("All exhausts (in detail)"):
-every exhaust of the vehicle (the engine's, and each added muffler's) is in the list
-with a tick and its number of outlets. Untick the ones you don't want smoke and sound
-from - e.g. the engine's own exhaust after you put other mufflers on and smoke came
-from under the engine too - and press APPLY (the vehicle reloads). "Show the outlets
-on the vehicle": green - outlets on, red - off, the mouse on a row makes its outlets
-bigger. With all of them off there is no smoke, and the exhaust sound comes from the
-engine.
-
-REAR WHEEL STEERING (4WS, section 5, at the bottom)
---------------------------------------------------
-Like the Ibishu Pessima 2.0 ZX AWS: the rear wheels steer with the front ones. Every
-rear wheel with its disc gets a kingpin of its own and a hydraulic tie rod, the
-suspension or axle stays in place; the game's own rear wheel steering controller
-drives the tie rod. Modes: by speed (slow the opposite way - a smaller turning
-circle, fast the same way - more stable), like the Pessima (by the steering angle),
-always the opposite way, or always the same way (crab walk). "Largest angle" is how
-far the rear wheels turn at most (up to 45 deg; the by-speed mode holds it to a
-few degrees at speed). Works on a solid axle and with a swapped rear
-suspension too.
-
-A DIFFERENT WHEEL ON EVERY CORNER (section 5, at the bottom)
-------------------------------------------------------------
-Press "TURN ON" - the vehicle reloads, and the game's Parts menu (ESC > Vehicle
-Config) gets "- left" and "- right" next to "Front Wheels" and "Rear Wheels". Pick a
-rim and tyre for every wheel (wheels of different sizes tilt the vehicle). "Turn off"
-brings the usual slots back.
-
-
-SECTION 6 - SAFETY ELECTRONICS
+RADIATORIUS (ausinimas, logic)
 ------------------------------
-Tick what you want and press "INSTALL / UPDATE" (the vehicle reloads):
-- ABS - the wheels never lock up when braking (all wheels).
-- Traction control (TC) - cuts the throttle / brakes a spinning wheel.
-- Stability control (ESC) - brakes wheels to stop sliding and spinning out.
-  Generic settings, not tuned for the vehicle.
-- 2-step (launch control) - holds the chosen rpm for a launch: standing still,
-  hold the brake + full throttle, then let go of the brake.
-- Line lock - holds the front brakes while the rear wheels spin (burnout).
-While driving: TC / ESC modes (ESC + TC / TC / Off), 2-step and line lock are
-switched in the radial menu (Vehicle features) or with the Options > Controls
-keys "Toggle ESC mode", "Toggle Two-Step", "Toggle Line Lock". What the vehicle
-already has of its own (its ESC / TC, 2-step) stays as it is.
+- Radiatorius beveik vien duomenys (2 mazgai ir modelis, kabantis ant savo
+  masinos kebulo), todel atskirai jo atspawninti negalima - perziura nematoma.
+- Aplankas ">> RADIATORIUS (ausinimas, logic)": pasirink ir spausk
+  "PRITAIKYTI RADIATORIU". Tavo radiatorius ir modelis lieka, varikliui
+  perkeliami donoro ausinimo duomenys: plotas, efektyvumas, ausinimo skyscio
+  kiekis, ventiliatorius, termostatas. Atsaukti: 3 dalyje "Grazinti originalu".
+- Veikia tik varikliams, kuriems skaiciuojama temperatura (thermals).
 
+PAKABA LOGIC (saugiau) - 5 dalis lange
+----------------------------------------------
+Tavo pakabos geometrija ir fizika lieka (niekas nelus), keiciasi charakteris:
+- Pakabu aplanke pasirink donoro pakaba ir spausk "LOGIC: perkelti tik
+  charakteri" (paprastas mygtukas po oranziniu) - perkeliami donoro spyruokliu, amortizatoriu ir stabilizatoriaus
+  standumai (vidurkiai is jo jbeam, su numatytais kintamaisiais).
+- 5 dalyje priekiui ir galui atskirai: prosvaisa (-20..+60 cm, kartu
+  prailginami ir amortizatoriu eigos ribotuvai), spyruokles x, amortizatoriai x,
+  stabilizatorius x (iki x6; amortizatoriai dar ribojami pagal mazgu mase -
+  sunkvezimio amortizatoriai ant lengvos masinos sprogdindavo fizika). "PRITAIKYTI PAKABA" / "Atstatyti".
+- Pastaba: lingines spyruokles (tiltai su lingemis) nera "bounded" spyruokles,
+  joms prosvaisa / standumas gali neveikti - amortizatoriai ir stabilizatorius veikia.
+
+PAKABOS SWAP (priekine / galine) - tikras geometrijos swap (oranzinis mygtukas)
+--------------------------------
+1. "Modelis" - masina, IS KURIOS imsi pakaba. Aplankai
+   ">> PRIEKINE PAKABA" ir ">> GALINE PAKABA".
+2. "... SWAP - perziura" - nauja pakaba atsiras ten, kur yra senoji.
+   Pastumk (pvz. Y - kad ratai butu arkose, Z - aukstis).
+3. "ATLIKTI PAKABOS SWAP" - sena pakaba su visais savo ratais, stebulemis,
+   amortizatoriais, stabdziais ir vairavimu dingsta, idedama nauja.
+   Kartu "atsinesami" donoro remo taskai, prie kuriu pakaba buvo prisukta
+   (amortizatoriu virsus, lingiu kabliai, vairo deze, diferencialo laikikliai)
+   - jie privirinami prie tavo kebulo. Svirtys, tiltas ir amortizatoriai lieka
+   judantys, vairo hydros veikia.
+   Visas naujos pakabos medis gauna unikalius mazgu ir begiu vardus
+   (nesusipina su kebulu) ir nesimusa su savo kebulu - todel nesprogsta.
+   Senesne versija padarytam swap'ui 3 dalyje yra mygtukas "PATAISYTI".
+4. Jei naujos pakabos velenai nerastu tavo masinos pavaru - automatiskai
+   ijungiamos universalios pavaros (pagal 4 dalies nustatymus). Tai ypac
+   svarbu LIVE AXLE (tiltams): tilto diferencialas iesko donoro kardano,
+   kurio tavo masina neturi.
+5. "3. Idiegtos detales": "Perkelti" / "Grazinti originalia".
+- ANTRA GALINE ASIS (6 ratai): galines pakabos aplanke spausk "PRIDETI KAIP
+  ANTRA GALINE ASI". Tavo galine pakaba lieka, nauja asis atsiranda uz jos ant
+  savo virtualaus remo (2 dalyje pastumk Y). Jos ratai gauna savo vardus, o abi
+  galines asys varomos universaliomis pavaromis (tarp ju - tarpasinis
+  diferencialas; uzrakinamas su "Galinis" locker).
+   Anksciau padarytam swap'ui spausk "PATAISYTI" - ijungs ir pavaras, jei reikia.
+- DAUGIAU ASIU: po antros galines asies tas pats mygtukas prideda trecia, ketvirta
+  ir penkta (iki 5 galiniu asiu, kiekviena dar 1,3 m toliau). Priekines pakabos
+  aplanke - "PRIDETI KAIP ANTRA PRIEKINE ASI" (pvz. 8x4 sunkvezimis): ji sukasi su
+  vairu savo vairo cilindrais, varoma tik su FWD ar AWD. Jei asis toli uz masinos
+  kebulo, ji gali kabeti ir ant pridetos detales su fizika (pvz. ilgo remo) ar
+  ant kitos pridetos asies remo. "Grazinti originalia" (3 dalis) nuima kiekviena.
+- PRIEKINE KAIP GALINE: priekines pakabos aplanke "NAUDOTI KAIP GALINE PAKABA" -
+  pvz. visureigio nepriklausoma pakaba (pickup_desert_suspension_IFS) vietoj
+  galinio tilto bekelei. Jos ratai tampa galiniais (RL / RR) ir varomi kaip
+  galiniai, vairo cilindrai uzrakinami tiesiai; ijungiamos universalios pavaros.
+  Tame paciame aplanke - "PRIDETI KAIP KITA GALINE ASI (..., priekine kaip galine)":
+  ta pati pakaba kaip antra, trecia... galine asis (iki 5).
+- PAKABOS DYDIS: pakabos perziuroje yra "Dydis (scale)" (arba "Dydis atskirai
+  X / Y / Z") - pakaba (svirtys, amortizatoriai, stebules) padideja / sumazeja, o
+  ratai ir stabdziai lieka savo dydzio ir tik pasislenka kartu su stebulemis.
+  Pvz. tik X - platesne vaze, tik Z - aukstesne pakaba (monster truck). Installed
+  sarase prie pakabos rasys jos dydi (pvz. x1.30); "Perkelti" ji pasilieka.
+- SUBFRAME SWAP: aplankai ">> PRIEKINIS SUBFRAME" / ">> GALINIS SUBFRAME" -
+  visas donoro subframe su viskuo, kas ant jo (pakaba, stebules, ratai), vietoj
+  tavo subframe, su visa savo logika. Donoro variklis (vidurinio variklio
+  masinos) nededamas - naujus ratus suka tavo variklis per universalias pavaras
+  ("Kartu su" sarase ji galima pazymeti - tada atvaziuoja tik kaip detale, neveikia).
+  Jei subframe nuemei per Parts meniu, pirma ji grazink. Po to i ta subframe dar
+  galima swapinti kitos masinos pakaba (pakabos aplankas) - ji kabinasi ant
+  naujojo subframe. Nuemus subframe swap, ir pakaba jame dingsta.
+  (Subframe nededamas kaip atskira detale - tada ratai islaksto.)
+- Stabilumas: atsinesti donoro remo taskai islaiko donoro mase; jei i ta pati
+  kebulo taska eina daug suvirinimu, ju standumas automatiskai sumazinamas
+  pagal mazgo mase, o per lengviems mazgams pridedama mases tiek, kiek reikia
+  (kitaip fizika "sprogsta" - Instability detected).
+- Naujos pakabos spyruokles issitempia per 0,5 s (ne smugiu spawn'o metu).
+- Donoro remo taskai ieskomi VISOSE donoro detalese (pvz. desert pakaba
+  kabo ant pickup_desert_frame tasku, kuriu iprastas remas neturi). Jei kokio
+  tasko nerasta, konsoleje: "donor nodes not found, rows on them dropped".
+- HOOK'AI: pakabos taskai, kuriuos donoro remas PRISUKES - laiko bent 3
+  paprastos sijos i 3 skirtingus remo taskus (pvz. pickup 4-link svirciu
+  priekiniai galai rx1l / rx1r, amortizatoriu virsus rs2l). Tos tvirtinimo
+  sijos ir ju remo taskai neatsinesami - hook'a laiko virtualus remas.
+  Taskai, laikomi tik 1-2 sijomis (skersine traukle, svirtys), JUDA - ju sijos
+  atsinesamos su tiksliu remo tasku, kaip donore. Taip pat atsinesamos
+  "darbines" remo sijos (atsokos buferiai, ribotuvai).
+- Pakabos perziura suklijuojama standziai (nebesisuka, ratai neskraido).
+- VIRTUALUS REMAS (kiekvienam pakabos swap'ui): 8 sunkus nauji mazgai (deze
+  aplink hook'us). Visi hook'ai ir atsinesti donoro taskai laikomi visu 8
+  kampu, ir TIK sie 8 kampai privirinami prie tavo kebulo (kiekvienas prie
+  ~8 kebulo tasku). Pakaba kabo ant savo remo, ne ant kebulo. Remas nematomas (tik fizika),
+  pamatyti galima su Ctrl+B (sijos). Pati pakaba (be padangu) ir kebulo
+  zona aplink tvirtinimo taskus NIEKADA nesilanksto ir nelusta - svetimo tilto
+  svoris nebesuplesys kebulo. Senam swap'ui - "PATAISYTI".
+- Naujos pakabos padangos nesimusa su savo kebulu (didesni donoro ratai
+  dazniausiai lenda i arkas). Su zeme - kaip iprastai.
+
+UNIVERSALIOS PAVAROS (4 dalis lange)
+------------------------------------
+Viskas, kas yra UZ pavaru dezes (kardanas, skirstymo deze, diferencialai,
+pusasiai), ismetama ir sugeneruojama is naujo pagal tikras ratu vietas:
+- Varomi ratai: RWD / FWD / AWD (su centriniu diferencialu ir galios
+  paskirstymu priekis/galas).
+- Diferencialo tipas: open / lsd / viscous / locked.
+- Uzrakinami (locker): priekinis, galinis, centrinis (AWD). Toks diferencialas
+  turi 2 rezimus - pasirinktas tipas ir "locked" (abi puses sukasi vienodai).
+  Perjungiama vaziuojant: 4 dalyje "Perjungti vaziuojant" (Priekinis / Galinis /
+  Centrinis / Visi), zaidimo klavisu "Toggle differential mode" arba zaidimo
+  powertrain UI mygtukais.
+- Perjungiamas 2WD / 4WD (part-time, tik AWD): vietoj centrinio diferencialo -
+  skirstymo deze kaip visureigiuose: 2WD (galas) arba 4WD (priekis ir galas
+  sujungti 50 / 50). Pradzioje 2WD. Ant sauso asfalto 4WD posukiuose "stringa".
+- Zemoji pavara (low range): papildoma deze po pavaru deze, High (1:1) arba Low
+  (santykis 1.5 - 4.5, numatyta 2.72) - letai, bet labai stipriai.
+- Viska perjungi vaziuojant: 4 dalyje "Perjungti vaziuojant" - 2WD / 4WD,
+  High / Low, Priekinis / Galinis / Centrinis, Visi diferencialai.
+- Galutine pavara (final drive). "Nuskaityti dabartine" - paima, kokia yra dabar.
+- Veikia su 3 asiu sunkvezimiais (tandem) ir dvigubais ratais (dually).
+- Masinos ratu velenai (spindle) prijungiami prie nauju diferencialu.
+Taip BET KOKS variklis + BET KOKIA deze + BET KOKIA masina varo ratus.
+Pastaba: tai fizika, ne modelis - naujo kardano meso nesimato.
+
+9 DALIS - ISSAUGOTOS MASINOS (kortele "Issaugota")
+-----------------------------------------------
+- Irasyk pavadinima ir spausk "ISSAUGOTI SIA MASINA": visa masina su viskuo, ka
+  pridejai (detales, swap'ai, pavaros, elektronika, spalvos), issaugoma i
+  settings/partAttacher/cars/<pavadinimas>.json.
+- Sarase apacioje: "Atspawinti" pakeicia masina, kurioje sedi, sia issaugota
+  (bet kuriame map'e), "Trinti" (spausti du kartus) istrina.
+
+10 DALIS - SALONAS (kortele "Salonas")
+--------------------------------------
+Bet kuris vairas, pavaru rankena ar sedyne is bet kurios masinos - i tavo.
+1. Kortele "Salonas": pasirink savo vaira, rankena ar sedyne.
+2. Sarase apacioje - tokios detales is VISU masinu (ir mod'u), prie kiekvienos jos
+   masina. "Filtras" - irasyk masinos ar detales varda (pvz. "etk" ar "sport"). Paspausk
+   detale - masina persikrauna su ja. Masinos 1 dalyje rinktis nereikia. Pirma karta
+   sarasas sudaromas truputi ilgiau (matosi procentai), po to issaugomas.
+Tavo detale lieka - jos taskai, vieta ir logika (vairas sukasi su vairavimu, rankena
+juda su pavaromis, sedi ten pat), tik su donoro modeliais, perkeltais i tavo detales
+vieta. Donoro vairas pats pasukamas pagal tavo vairo kolonele (sunkvezimio plokscias
+vairas lengvojoje stoja kaip tavo vairas). Jei stovi kiek ne ten - pasirink ja dar karta:
+"Pataisyti X / Y / Z" pastumia, "Pasvirimas (X)", "Pokrypis (Y)", "Pasukimas (Z)" pasuka
+(laipsniais, aplink jos vieta), tada "Pritaikyti vieta". "Grazinti savo" - atsaukia.
 
 MULTIPLAYER (BeamMP)
 --------------------
-- Put the mod zip in the server's Resources/Client folder: every player gets it
-  from there.
-- In ServerConfig.toml set MaxCars = 2 or more: a part preview is a vehicle of
-  its own while you place it.
-- Other players see your previews and your finished car (parts, swaps,
-  drivetrain) like any edited vehicle.
-- Before joining, disable your own local copy of Part Attacher in the Mod
-  Manager if you have one (the server's copy has the same files).
+- Modo zip idek i serverio Resources/Client aplanka: is ten ji gauna visi
+  zaidejai.
+- ServerConfig.toml nustatyk MaxCars = 2 ar daugiau: kol detale statai, jos
+  perziura yra atskira masina.
+- Kiti zaidejai mato tavo perziuras ir baigta masina (detales, swap'us, pavaras)
+  kaip bet kuria pakeista masina.
+- Pries jungdamasis Mod Manager isjunk savo vietine Part Attacher kopija, jei ja
+  turi (serverio kopija turi tuos pacius failus).
 
-LANGUAGE
+MASINOS ISSAUGOJIMAS
+--------------------
+- Veikia ir zaidimo iprastas issaugojimas (Vehicle Config > Save): kartu issaugoma
+  VISKAS, ka padare mod'as - detales, engine / gearbox / pakabos swap'ai,
+  universalios pavaros, logic pakaba, tiuningas, saugos elektronika, spalva.
+  Uzsikrauna bet kuriame map'e.
+- Svarbu: Part Attacher mod'as turi buti ijungtas (be jo swap'ai neuzsikrauna).
+
+RAKETA (JATO)
+-------------
+1 dalyje mygtukas "Raketa (JATO)" - pikapo JATO raketa atsiranda kaip perziura: pastatyk,
+"Dydis" padidink ar sumazink (didesne raketa stumia stipriau - pagal purkstuko plota - ir
+degina ilgiau) ir PRITVIRTINK. Ugnis: laikyk Alt+J (keiciama Options > Controls) arba
+Powertrain meniu "JATO". Kuras - kelios sekundes, R (reset) ji papildo.
+Reaktyvine masina (4 dalis lange, apacioje - "Reaktyvine masina (raketa su W)"): raketa
+dirba nuo gazo kaip 50-uju reaktyvinese masinose - kuo labiau spaudi W, tuo stipriau stumia
+(su priekine pavara ar neutralia, atbuline - ne), kartu su varikliu. Nustatyk kura sekundemis
+pilna trauka (5 - 600) ir spausk "IJUNGTI / ATNAUJINTI". Alt+J vis tiek uzdega pilnai, R
+kura papildo.
+
+LOWRIDER HIDRAULIKA (5 dalis lange, apacioje)
+---------------------------------------------
+Prie kiekvieno rato atsiranda hidraulinis cilindras salia spyruokles. Nustatyk eiga (cm),
+greiti ir standuma, spausk "IJUNGTI / ATNAUJINTI". Vaziuojant: Alt + Numpad 8/2 - priekis
+aukstyn / zemyn, 9/3 - galas, 4/6 - pakrypti i kaire / desine, 5/0 - visa masina, Alt +
+Space - suolis (visi cilindrai issiskleidzia, kol laikai), Alt + Numpad 7 arba "Maybach
+sokis (5 s)" - masina 5 sekundes soka kaip aktyvi pakaba "free driving" rezimu, lygiai,
+sklandzia banga mazdaug karta per sekunde (paspaudus dar karta - sustoja). Visi kampai gauna vienoda eiga
+ir greiti (nustato trumpiausias cilindras), tad masina kyla ir leidziasi lygiai. Klavisai keiciami Options >
+Controls. "Atstatyti auksti" ir R (reset) grazina i vidury.
+Zemyn cilindras eina daugiausia puse savo ilgio (trumpas, kaip Sunburst priekyje - maziau
+nei nustatyta eiga). Jis turi apsaugini voztuva: niekada nestumia ir netraukia stipriau nei
+mazdaug 2,4 karto savo kampo svoris, tad eigos gale (ratas ant atmusejo, kebulas ant zemes)
+jis pasiduoda, o ne meto masina atgal aukstyn.
+Garsas - zaidimo paties lowrider hidraulikos (Bluebuck, Grand Marshal): kylant uzia siurblys,
+leidziantis snypscia isleidimo voztuvas - is bagazines.
+
+EV SWAP - ELEKTROS VARIKLIS (4 dalis lange, apacioje)
+----------------------------------------------------
+Vidaus degimo variklis tampa zaidimo paties elektros varikliu. Pasirink galia (kW) ir
+baterija (kWh), spausk "PADARYTI ELEKTRINE". Visas sukimo momentas iki 35 % didziausiu
+apsuku, toliau pastovi galia iki tiek apsuku, kiek turejo senas variklis. Sankaba ir
+pavaru deze lieka, kuro bakus pakeicia baterija. Kas dar sukosi nuo variklio
+(sunkvezimio oro kompresorius, hidraulinis siurblys) gauna po maza savo elektros
+varikli is tos pacios baterijos; N2O, anti-lag ir variklinis stabdys nuimami. "Grazinti vidaus degimo
+varikli" viska atstato.
+
+NESUNAIKINAMAS VARIKLIS, SANKABA, RADIATORIUS (4 dalis lange, apacioje)
+----------------------------------------------------------------------
+Pazymek kuriuos nori ir spausk PRITAIKYTI (masina persikrauna); nuimk varnele ir
+PRITAIKYTI - atsaukia.
+- "Variklis niekada nesugenda": nei nuo per dideliu apsuku, nei nuo per didelio sukimo
+  momento, vandens (hydrolock), perkaitimo (tarpine, ziedai, guoliai, issilydes
+  blokas), alyvos trukumo ar smugio. Jo blokas nebesilanksto ir nelusta. Be kuro ar
+  isjungus uzdegima jis vis tiek sustoja. Veikia ir elektros varikliui (EV swap).
+- "Sankaba niekada neslysta ir nesudega": sankaba atlaiko tris kartus didesni sukimo
+  momenta nei stipriausias variklis gali duoti (su galia pagal dydi, antru varikliu ir
+  turbo) ir niekada neikaista, nesidevi, nesugenda; pedalu ji vis tiek atsijungia. DCT
+  sankabos irgi. Automato hidrotransformatorius slysta kaip iprastai - taip automatas
+  pajuda is vietos.
+- "Ekstremalus radiatorius - niekada neperkaista": skystis, alyva, blokas ir cilindrai
+  niekada neikaista daugiau nei sveikas siltas variklis (skystis 95 C), kad ir kokia
+  apkrova, sugadintas radiatorius ar istekejes skystis.
+
+11 DALIS - SVORIS (skirtukas "Svoris")
+--------------------------------------
+"Viso" - kiek masina sveria (be kuro ir krovinio), kg ir lbs, ir kas ta svori atnese:
+tavo masinos detales (atsidaro - sunkiausios pirmos; paslepto savo kebulo detales
+irgi sveria), kiekviena prideta detale, kiekvienas swap'as (su savo ratais, stebulem,
+stabdziais ir donoro remo taskais), modo pagalbiniai taskai, ir kiek mases pridejo
+stabilumo taisymas.
+"Pridetos ir pakeistos detales lengvesnes (proc.)" (is karto 40, daugiausia 60):
+viskas, ka modas prideda ar pakeicia (pridetos detales, pakabos ir subframe swap'ai,
+pavaru dezes swap) - 0 yra donoro svoris. "Tavo masinos detales lengvesnes (proc.)"
+(is karto 0, daugiausia 50): detales, kurias masina turejo (kebulas, variklis,
+salonas...) - ji greiciau isibegeja ir sustoja; jos pakaba (stebules, svirtys,
+spyruokles, amortizatoriai, stabdziai) lieka kaip buvo, todel lengvesne masina sedi
+truputi auksciau ir kieciau, kaip tikra masina isemus is jos svori. Abiem atvejais
+taskai lengvesni, o sijos tarp ju tiek pat minkstesnes, todel viskas juda taip pat ir
+lieka stabilu; padangos ir stebuliu asys lieka savo svorio.
+PRITAIKYTI - masina persikrauna; "Grazinti tikra svori" - abu i 0.
+
+ISMETIMAS - DUMAI IR GARSAS (4 dalis lange, apacioje)
+----------------------------------------------------
+Greiciausiai: nuimk varnele "Originalaus variklio dumai" ir spausk PRITAIKYTI -
+tavo masinos savo variklio ismetimas nebeleidzia dumu ir garso, prideti duslintuvai
+lieka. Detaliau ("Visi ismetimai (detaliai)"):
+kiekvienas masinos ismetimas (nuo variklio, ir kiekvienas prideto duslintuvo) yra
+sarase su varnele ir galu skaiciumi. Nuimk varnele nuo to, is kurio nenori dumu ir
+garso - pvz. variklio savo ismetimo, kai uzdejai kitus duslintuvus ir dumai ejo ir
+is po variklio - ir spausk PRITAIKYTI (masina persikrauna). "Rodyti angas ant
+masinos": zalios - ijungti galai, raudonos - isjungti, uzvedus pele ant eilutes jos
+galai didesni. Isjungus visus dumu nebus, ismetimo garsas eis is variklio.
+
+GALINIU RATU VAIRAVIMAS (4WS, 5 dalis lange, apacioje)
+------------------------------------------------------
+Kaip Ibishu Pessima 2.0 ZX AWS: galiniai ratai sukasi kartu su priekiniais. Kiekvienas
+galinis ratas su disku gauna savo sukimo asi (kingpin) ir hidraulini vairo strypa,
+pakaba ar tiltas lieka vietoje; strypa valdo zaidimo paties "rear wheel steering"
+valdiklis. Rezimai: pagal greiti (letai priesinga kryptimi -
+mazesnis posukio ratas, greitai ta pacia - stabiliau), kaip Pessima (pagal vairo
+kampa), visada priesinga kryptimi arba visada ta pacia (krabas). "Didziausias
+kampas" - kiek daugiausia pasisuka galiniai ratai (iki 45 laipsn.; rezimas pagal
+greiti greitai vaziuojant ji riboja iki keliu laipsniu). Veikia ir su tiltu, ir su
+swap'inta galine pakaba.
+
+SKIRTINGI RATAI KIEKVIENAM KAMPUI (5 dalis lange, apacioje)
+-----------------------------------------------------------
+Spausk "IJUNGTI" - masina persikrauna, o zaidimo Parts meniu (ESC > Vehicle Config)
+prie "Front Wheels" ir "Rear Wheels" atsiranda "- left" ir "- right". Kiekvienam ratui
+pasirink savo ratlanki ir padanga (skirtingo dydzio ratai masina pakreips).
+"Isjungti" grazina iprastus slotus.
+
+SAUGOS ELEKTRONIKA (6 dalis lange)
+----------------------------------
+Pazymek, ko reikia, ir spausk "IDIEGTI / ATNAUJINTI" (masina persikrauna):
+- ABS - stabdant ratai neuzsiblokuoja (visi ratai).
+- Traction control (TC) - nukerta gaza / pristabdo buksuojanti rata.
+- Stabilumo kontrole (ESC) - pristabdo ratus, kad masina neslystu ir nesisuktu.
+  Nustatymai bendri (ne pagal konkrecia masina).
+- 2-step (launch control) - startui laiko pasirinktus apsisukimus: stovint
+  laikyk stabdi + pilna gaza, atleisk stabdi.
+- Line lock - laiko priekinius stabdzius, galiniai ratai buksuoja (burnout).
+Vaziuojant: TC / ESC rezimai (ESC + TC / TC / Off), 2-step ir line lock
+ijungiami radialiniame meniu (Vehicle features) arba Options > Controls
+klavisais ("Toggle ESC mode", "Toggle Two-Step", "Toggle Line Lock").
+Ko masina jau turi pati (savo ESC / TC, 2-step), lieka jos - mod'as to nekeicia.
+
+APSAUGA NUO SUDAUZYMO (nusistovejimas)
+--------------------------------------
+"Apsauga nuo sudauzymo pirmas 2.5 s" (ijungta pagal nutylejima): po kiekvieno
+spawn'o / persikrovimo / R visos masinos sijos 2,5 s nesilanksto ir nelusta,
+kol naujos detales nusistovi. Po to grazinama iprasta zalos fizika
+(konsoleje: "settle time over, damage back on").
+
+Virtualus tvirtinimas (detales su fizika)
+-----------------------------------------
+- Detale niekada nevirinama tiesiai prie tavo masinos tasku. Aplink ja
+  sukuriami 8 lengvi remo taskai, kurie laiko kiekviena detales taska, ir tik
+  jie privirinami prie masinos strukturos (chassis / frame / body, isskirstyta,
+  standumas pagal tasku mase). Detale turi savo svori, sijas ir susidurimus -
+  bullbar veikia kaip bullbar.
+- Detales sijos ir trikampiai i donoro masinos kebula (remas, buferis) ismetami:
+  jie nebegali prisikabinti prie tavo masinos tasku tokiais paciais vardais.
+- Detales trikampiai, kurie atsiranda kebulo viduje, kebulo nestumia.
+- Toli nuo kebulo esanti detale (pvz. balnas ant pakeistos sunkvezimio galines
+  pakabos remo) laikosi ir ant pakeistos pakabos remo tasku (jos virtualaus
+  remo, atsinesto donoro remo) bei ant anksciau pridetu detaliu su fizika -
+  pirma visada ant masinos kebulo, jei jis pasiekiamas. Niekada ant pakabos
+  judanciu daliu (asiu, svirciu, ratu). Jei detale niekur nepasiekia, ekrane
+  parasoma, kad ji nukris.
+
+Nustatymai
+----------
+- Suvirinimo tasku: viso suvirinimu; vienam remo taskui - sis skaicius / 3.
+- Maks. tarpas: kiek toli detales taskas gali buti nuo kebulo tasko (m).
+  Jei rodo "Per toli" - priartink detale arba padidink si skaiciu. Remas
+  privirinamas 3 kartus toliau (bent 1 m).
+- Stiprumas (N): vienos suvirinimo sijos jega, nuo kurios ji nutruksta;
+  lankstytis pradeda nuo puses. Numatyta 40000 (BeamNG savo buferi tvirtina
+  28000 N sijomis). "Nesulauzoma" - niekada.
+- Be susidurimu: detale nesimus su kitomis masinomis (tik dekoracija).
+- Masinos spalva: detale nudazoma tavo masinos spalva.
+
+7 DALIS - MASINOS PJOVIMAS (experimental)
+----------------------------------------
+Nupjauk dali savo masinos per plokstuma skersai jos:
+- "Pjovimo vieta nuo priekio (m)": kur eina plokstuma (ji rodoma oranzine ant
+  masinos, raudona rodykle rodo puse, kuri nuimama).
+- "Palikti PRIEKI" / "Palikti GALA", tada PJAUTI. Masina persikrauna.
+- Kas uz plokstumos, nuimama: sijos, susidurimai, ratai ir detales, kurios visos
+  uz jos. Ratas nuimamas arba lieka visas - pagal jo stebule.
+- Per pjuvi einantys modeliai (kebulas, salonas) perpjaunami tikrai: modas
+  perskaito masinos modelio faila, nuima kas uz plokstumos ir issaugo perpjauta
+  modelius i BeamNG.drive/current/settings/partAttacher/cutmeshes/
+  <modelis>/<pjuvis>/ tavo vartotojo aplanke (pirmas pjuvis toje vietoje uztrunka sekunde-dvi).
+  Pjuvis atviras - matosi kebulo vidus, kaip tikrai perpjautos masinos. Bendro
+  aplanko modelis, kurio negalima perpjauti, lieka visas arba nuimamas, jei
+  didesne jo dalis uz plokstumos. Tuos failus galima bet kada istrinti.
+- Likusius ratus suka universalios pavaros (4 dalis).
+- "Ka pjauti": "Visa masina" (kaip iki siol) arba "Tik pasirinktas detales" -
+  sarase pazymek detales (pvz. tik buferi ar tik dureles; "Filtras" - pagal
+  varda), ir pjuvis paims tik jas. Visa kita lieka sveika, net jei yra uz
+  pjuvio. Pjuviai susideda: kiekvienas su savo detalemis (sarase - "(tik N
+  detales)", uzvedus pele matosi kurios).
+- Pridetos detales ir pakeistos pakabos nepjaunamos: prie pjuvio pridek kitos
+  masinos pakaba ar detales. "Atkurti visa masina" atsaukia pjuvi.
+- SKYLES: vietoj "Plokstuma" pasirink "Kvadratas", "Apvalus" (rutulys) ar
+  "Vamzdis" (pilnaviduris cilindras): viskas formos viduje isplaunama, likusi
+  masina lieka (apvali skyle duryse, kvadratas is stogo, vamzdis kiaurai per
+  visa kebula). Vieta - "Vieta nuo priekio / nuo apacios / i sona", dydis -
+  "Plotis / Ilgis / Aukstis" (kvadratas) arba "Skersmuo" (ir "Vamzdzio ilgis" bei
+  kryptis: skersai, isilgai ar statmenai). Oranzinis konturas ant masinos ja
+  rodo. Ratas isplaunamas, jei jo centras viduje. Modeliai pjaunami pagal forma
+  (apvali skyle lieka apvali), net ir panele, kurios visi taskai uz mazos
+  skyles.
+- Pasukimas: "Pasukimas aplink vertikale", "Polinkis pirmyn / atgal" ir
+  "Pasvirimas i sona" (laipsniais) pasuka kvadrata ar vamzdi aplink jo centra;
+  plokstuma sukasi aplink masinos vidury ties pjuviu (du pasukimai: istrizas
+  pjuvis). Rutuliui nereikia.
+- Keleiviai (zaidimo sedintys zmones) ir kroviniai, perpjauti pusiau, ten kur
+  pjauna, isimami is zaidimo krovinio sistemos: ji po puses sekundes vel
+  nustatydavo ju spyruokles ir svori ir susprogdindavo masina.
+- Modeliu ieskoma masinos aplanke ir bendruose aplankuose, kuriuos zaidimas jai
+  ikele (ETK kebulas yra vehicles/common/etk).
+- Pjuviai susideda: kiekvienas PJAUTI prideda dar viena (plokstumas ir skyles,
+  kiek nori: dvi plokstumos palieka tik vidury). Sarasas po mygtuku juos rodo;
+  "Nuimti" nuima viena, "Atkurti visa masina" - visus. Modeliai pjaunami visais
+  is karto.
+- Skyle per pakabos tvirtinima (amortizatoriaus virsu): rato sukimo taskai, kurie
+  ten buvo, perkeliami i artimiausia likusi kebulo taska, tad stabdziai ir
+  pavaros vis dar stumia masina (anksciau stume nupjauta taska ir ja susprogdino).
+  Pakabos spyruokle ir amortizatorius ten nupjaunami kartu - tas kampas nusileidzia.
+- last_load.log rasoma "car cutter: N nodes of the car beyond y ..." arba
+  "... inside the hole box / sphere / cyl ...".
+
+8 DALIS - PRIEKIO / KEBULO SWAP (kortele "Kebulas")
+-------------------------------------------------
+"Tik priekis" - visas kitos masinos priekis ant tavo:
+- "Masina (donoras)" pasirink masina. Jos priekio detales surandamos is jos
+  standartiniu detaliu (priekinis buferis, jo atrama, sparnai, kapotas, zibintai,
+  groteles, ruko zibintai, priekio fascia, radiatoriaus atrama...) - nuimk
+  varneles, ko nereikia.
+- "SPAWN FRONT END": visos atsiranda kaip VIENA perziura, kiekviena savo vietoje
+  kaip ant savo masinos, su savo lempomis ir smulkiomis detalemis. Ji pastatoma
+  tavo masinos centre, priekis prie tavo masinos priekio, o su "Auto dydis" -
+  tokio pat plocio kaip tavo masinos priekis. Detale korteleje pastumdyk,
+  pakeisk dydi ir PRITVIRTINK.
+- Idiegiama kaip viena detale ant vieno virtualaus tvirtinimo. "Nuimti savo
+  masinos priekio detales" (ijungta) istustina tavo buferio, sparnu, kapoto,
+  zibintu ir groteliu vietas kaip Parts meniu; nuemus prieki Idiegta korteleje
+  jos grizta. "Perkelti" vel vercia ja perziura.
+- Jis gadinasi kaip ant savo masinos: tvirtinimas laiko tik tas vietas, kur jo
+  detales buvo prisuktos prie donoro kebulo, todel buferis, sparnai ir kapotas
+  avarijoje lankstosi ir lusta. "Stiprumas" 2 dalyje - kaip stipriai laikosi.
+
+"Visas kebulas (body swap)" - visas kitos masinos kebulas ant tavo vaziuokles:
+- Isvardijamos jos kebulo detales (kebulas, durys, kapotas, bagazine, buferiai,
+  sparnai, zibintai, stiklai, salonas...) - be jos ratu, pakabos, variklio,
+  dezes, remo ir bako, kurie lieka nuosalyje.
+- Po kiekviena kebulo detale isvardijamos jos detales (durys, kapotas,
+  bagazine, buferiai, zibintai, stiklai, salonas...): nuimk varnele nuo
+  nereikalingu - jos neatsiras.
+- "SPAWN BODY": viena perziura tavo kebulo centre, o su "Auto dydis" - tokio
+  pat ilgio ir plocio (ilgis ir plotis atskirai). Detale korteleje pastumdyk,
+  pakeisk dydi ir PRITVIRTINK.
+- "Paslepti savo masinos kebula" (ijungta): tavo kebulas ir jo detales lieka tik
+  kaip remas po nauju - nematomi ir nesimusa; ratai, pakaba, variklis ir vairas
+  matosi ir veikia.
+- Naujas kebulas laikosi tose vietose, kur ji laike donoro pakaba, variklis ir
+  remas, todel lankstosi ir lusta kaip ant savo masinos. Jo zibintai dega su
+  tavo masinos sviesomis. Nuemus ji Idiegta korteleje, tavo kebulas vel matosi.
+
+Pastabos
 --------
-At the bottom of the window: "Language / Kalba" - English (default), Lithuanian,
-German, Spanish, Italian, Russian, Chinese or Japanese. The choice is saved
-(settings/partAttacher/settings.json). Chinese and Japanese use the game's own
-Chinese / Japanese font. Translations: lua/ge/extensions/partAttacher/lang*.lua
-"UI size" next to it makes the window's text and buttons bigger or smaller (x0.80 -
-x2.00, applied when you let go of the slider; "x1" goes back). The window always
-opens at the normal size.
-A bigger size first asks in a small window in the middle of the screen: press
-"APPROVE THIS SIZE" within 15 s, or the size before comes back.
-
-
-TROUBLESHOOTING
----------------
-- Auto undo: if the vehicle goes unstable (its physics blow up) within 20 s after
-  a change made by the mod, the change is undone at once and the vehicle is put
-  back as it was, upright where it stood.
-- Every load of a modded vehicle writes  settings/partAttacher/last_load.log
-  (what was built, what was left out, which nodes needed more mass). If a
-  vehicle explodes or a part hangs loose, that file tells why - please attach it
-  to bug reports.
-- After changing mod files: Ctrl+L reloads Lua, Ctrl+R reloads the vehicle.
-- "Instability detected": try the suspension LOGIC button instead of a geometry
-  swap, or a donor closer in size to your vehicle.
-- Other mods: the game runs every mod's vehicle loading and update code one after
-  another, so one broken mod used to stop all the rest (a vehicle that never
-  loads, swaps that do nothing). Part Attacher now catches such errors so the
-  game goes on, and names the mod: a message once, "Faulty other mods: ..." under
-  the window's title (the mouse on it shows each mod's file and error), and a
-  line in beamng.log. If something doesn't work, switch that mod off. "Your
-  vehicle did not load" there means another mod broke its loading.
-- A part another mod brings that can't be read (data written wrong, e.g. a broken
-  "slotType") is skipped on its own - the part list and the swap folders are built
-  anyway - and its mod is named the same way ("The mod ... has a broken part ...").
-  An error in the window itself shows in red under its title for a while ("Part
-  Attacher error: ..." - send beamng.log to the author).
-
-KNOWN LIMITATIONS (beta)
-------------------------
-- Suspension geometry swaps between very different vehicles can still be unstable.
-- Leaf-spring suspensions: ride height / spring rate in the LOGIC mode may not change.
-- Parts with no nodes and no model of their own (decals...) can't be added.
-- Game updates may break parts of the mod; check for a new version.
+- Automatinis atsaukimas: jei per 20 s po mod'o pakeitimo masina tampa nestabili
+  (sprogsta fizika), pakeitimas iskart atsaukiamas ir masina grazinama kokia
+  buvo, pastatyta ten, kur stovejo.
+- Pritvirtinant masina persikrauna (kaip keiciant detales Parts meniu) -
+  sutaisoma ir lieka toje pacioje vietoje.
+- Kai kurios detales neturi savo mazgu (tik vizualios, pvz. lipdukai) -
+  jas atskirai sukurti negalima, modas apie tai pranes.
+- Ratu mazgai suvirinimui nenaudojami.
+- Kiti modai: zaidimas visu modu masinos krovimo ir atnaujinimo koda kviecia
+  vienas po kito, todel vienas sugedes modas anksciau sustabdydavo visus kitus
+  (masina neuzsikrauna, swap'ai nieko nedaro). Dabar Part Attacher tokias
+  klaidas sugauna, kad zaidimas veiktu toliau, ir pasako, kuris modas kaltas:
+  viena karta zinute, po lango pavadinimu "Klaidingi kiti modai: ..." (uzvedus
+  pele - kiekvieno failas ir klaida) ir eilute beamng.log. Jei kas neveikia,
+  isjunk ta moda. "Tavo masina neuzsikrove" ten reiskia, kad jos krovima
+  sugadino kitas modas.
+- Kito modo detale, kurios negalima perskaityti (blogai parasyti duomenys, pvz.
+  sugadintas "slotType"), praleidziama atskirai - detaliu sarasas ir swap
+  aplankai vis tiek sudaromi - ir jos modas pavadinamas taip pat ("Modo ...
+  detale ... sugadinta"). Klaida paciame lange kuri laika rodoma raudonai po
+  pavadinimu ("Part Attacher klaida: ..." - atsiusk beamng.log autoriui).

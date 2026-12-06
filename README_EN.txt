@@ -1,6 +1,6 @@
 PART ATTACHER - any part from any vehicle, on any vehicle (BeamNG.drive 0.40)
 ==============================================================================
-Mod author: Kavencki - Giedrius P.        Version: 1.5 beta
+Mod author: Kavencki - Giedrius P.        Version: 1.6 beta
 (c) 2026 Kavencki. All rights reserved. Do not re-upload, redistribute or
 publish this mod as your own without the author's permission.
 
@@ -27,8 +27,15 @@ WHAT IT DOES
   (box, ball, tube); the models are cut for real.
 - SECOND ENGINE, engine / gearbox size with power by size, INDESTRUCTIBLE ENGINE,
   a clutch that never slips and a radiator that never overheats.
-- WEIGHT: what the vehicle weighs and what brings it, and a lighter weight if you
-  want; EXHAUST outlets on / off (e.g. the engine's own after new mufflers).
+- WEIGHT: what the vehicle weighs and what brings it; added parts and your own
+  parts lighter by a percent, and still stable. EXHAUST outlets on / off (e.g.
+  the engine's own after new mufflers).
+- UNDO / REDO at the top of the window: take back the mod's last change to your
+  vehicle, or make it again.
+- GIZMO: move, rotate and resize the part preview with the mouse.
+- AERODYNAMICS: added wings, spoilers, lips, splitters and diffusers keep their
+  downforce.
+- FAVOURITE PARTS from any vehicle or mod in one folder at the top of the list.
 - Other mods' errors are caught and the mod is named, so one broken mod can't
   stop your vehicle from loading.
 - SAVED VEHICLES: save a finished vehicle by name and spawn it again later.
@@ -53,8 +60,16 @@ BeamNG.drive/current/mods) and enable it in the in-game Mod Manager.
 QUICK START
 -----------
 The window's sections are tabs at its top: Part (sections 1 and 2), Installed
-(3), Drivetrain (4), Suspension (5), Electronics (6), Cut (7), Body (8), Saved (9), Interior (10).
+(3), Drivetrain (4), Suspension (5), Electronics (6), Cut (7), Body (8), Saved (9), Interior (10), Weight (11).
 When a preview appears, its position (section 2) shows on top of the same Part tab - no other tab needed.
+
+UNDO / REDO: at the top of the window, under the vehicle's name. "< Undo" puts
+the vehicle back as it was before the mod's last change (a part added or
+removed, a swap, a cut, weight, electronics...), "Redo >" makes that change
+again. The mouse on them shows what will be undone or redone. Up to 30 changes
+are kept for every vehicle (until the game is closed). A new change after an
+undo clears the Redo list. Undoing a "Move" puts the part back on the vehicle
+while its preview stays - delete the preview.
 
 1. Get into the vehicle you want to modify.
 2. Press  Ctrl + Shift + Y  to open the window (rebind it in Options > Controls >
@@ -68,6 +83,11 @@ When a preview appears, its position (section 2) shows on top of the same Part t
    its car next to it. Clicking a part picks its car and the part. The first time
    the list takes a while to build (a percentage shows), then it is saved and comes
    at once the next time (only changed files are read again).
+   Favourite parts: a right click on a part in the list ("Add to favourites"), or the
+   button of that name under the list, puts it in the "Favourite parts" folder at the
+   top of the list - parts of any vehicle or mod together; a click there picks its
+   vehicle and the part. A right click there (or the button) takes it out. They are
+   kept in settings/partAttacher/favorites.json.
 4. Press the button at the bottom of section 1: a PREVIEW of the part appears.
 5. Section 2: move / rotate it (X / Y / Z, pitch / roll / yaw; type an exact
    value in the field next to a slider), then press ATTACH. Your vehicle reloads with the
@@ -111,6 +131,13 @@ SECTION 1 - PICK A PART
 SECTION 2 - POSITION AND MOUNTING
 ---------------------------------
 - Donor position / On the roof / Like my vehicle's part: quick positions.
+- "Gizmo (mouse)": Move / Rotate / Size put the World Editor's gizmo on the
+  preview - drag its arrows (along your car: side, forward / back, up), its
+  rings (turn about the part's own axes) or its cubes (size per axis, the middle
+  one all of it) with the left mouse button; the sliders follow. A new size is
+  applied when you let go of the mouse (the preview reloads). If no gizmo shows,
+  tick "Simple gizmo": it draws its own (thick lines on top of everything).
+  While a gizmo shows, the left mouse doesn't grab the vehicles.
 - "Size (scale)": make the part smaller or bigger (x0.1 - x5 on the slider, up
   to x10 typed in its field). It grows / shrinks around its centre - model and
   physics both. "Size per axis X / Y / Z" gives width, length and height a
@@ -209,8 +236,27 @@ HITCHES (fifth wheel, pintle, tow hitch)
   its frame points), so the fifth wheel plate tilts and slides like on the donor.
   last_load.log says "hitch fifthwheel_v2, held at its N mount points".
 - A hitch only works with physics: a "Model only" part has no coupler point.
+- Gooseneck hitches (Bolide, MD Series) have only 2 points of their own, and
+  their model hangs on their car's frame / flatbed points. For such a part the
+  mod brings a few of those points along (light, not colliding), so its model
+  shows.
 - A heavy trailer pulls through the hitch's welds: if it tears off, raise
   "Strength" in section 2 or tick "Unbreakable".
+
+AERODYNAMICS (wings, spoilers, lips, splitters, diffusers)
+----------------------------------------------------------
+- An attached part's downforce and drag work like on its own vehicle: its
+  aerodynamic triangles stay.
+- Many BeamNG parts keep some (sometimes all) of their downforce on hidden
+  triangles on their own car's body points (the Scintilla big wing: on its
+  rear frame and front bumper; the Pessima / Wendover / Midsize big splitters,
+  the ETKI small spoiler, lips, diffusers). The mod brings those points along
+  (1 kg each, not colliding) and welds them to your car's body right there -
+  the downforce goes into the car where it went on the donor.
+- A point more than 1.2 m from your car's body (a wing's front balance beyond
+  a short car's nose) gives no downforce. last_load.log says "downforce
+  points welded to the car".
+- A "Model only" part has no aerodynamics.
 
 ENGINE SWAP  (folder ">> ENGINE SWAP")
 -----------
@@ -517,18 +563,23 @@ Tick any of them and press APPLY (the vehicle reloads); untick and APPLY to undo
   hotter than a healthy warm engine (95 C coolant), whatever the load, a damaged
   radiator or lost coolant.
 
-WEIGHT (section 3, at the bottom)
---------------------------------
+SECTION 11 - WEIGHT (tab "Weight")
+----------------------------------
 "Total" - what the vehicle weighs (without fuel and cargo), in kg and lbs, and what
 brings it: your vehicle's own parts (opens, the heaviest first; a hidden own body
 weighs too), each added part, each swap (with its wheels, hubs, brakes and the
-donor's frame points - another vehicle's suspension can weigh a few hundred kg),
-the mod's helper points, and how much mass the stability fix added.
-"Weight wanted (kg)": every point (not the wheels) gets lighter by the same share,
-but never below what stable physics needs - so the lightest weight is limited
-(shown next to it). APPLY - the vehicle reloads lighter; "Back to the real weight"
-undoes it. If it still goes unstable, the change is undone and the window says that
-weight was too light - pick more.
+donor's frame points), the mod's helper points, and how much mass the stability
+fix added.
+"Added and swapped parts lighter by (percent)" (40 by default, at most 60):
+everything the mod adds or swaps in (added parts, suspension and subframe swaps, a
+gearbox swap) - 0 is the donor's own weight. "Your vehicle's own parts lighter by
+(percent)" (0 by default, at most 50): the parts your vehicle had (body, engine,
+interior...) - it speeds up and stops quicker; its suspension (hubs, arms, springs,
+dampers, brakes) stays as it was, so the lighter vehicle sits a little higher and
+firmer, like a real car with weight taken out. Either way the points get lighter
+and the beams between them as much softer, so everything moves the same and stays
+as stable; the tyres and hub axles keep their weight. APPLY -
+the vehicle reloads; "Back to the real weight" sets both to 0.
 
 EXHAUST - SMOKE AND SOUND (section 4, at the bottom)
 ---------------------------------------------------
